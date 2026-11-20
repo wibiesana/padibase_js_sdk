@@ -48,6 +48,10 @@ export declare class RealtimeService extends BaseService {
      */
     unsubscribe(topic?: string, callback?: RealtimeCallback<any>): void;
     /**
+     * Unsubscribes all topics matching a given prefix (e.g. 'tableName' or 'tableName/*')
+     */
+    unsubscribeByPrefix(prefix: string): void;
+    /**
      * Registers a callback triggered when server reports a lagged consumer
      * (meaning some events were missed and a resync/refetch is advised).
      */

@@ -136,13 +136,34 @@ export declare class RecordService<T = RecordModel> extends BaseService {
     /**
      * Subscribes to realtime events for this table.
      *
-     * @param topic `'*'` for all records in this table, or a specific `recordId`
-     * @param callback Handler receiving `{ action, table, record }`
+     * @param topicOrCallback
+     * - `'*'` (default): all events (create, update, delete) for all records in this table
+     * - `'create'` | `'update'` | `'delete'`: filter by action type for this table
+     * - `'RECORD_ID'`: all events for a specific record ID
+     * - `callback`: directly listen to all events
+     * @param maybeCallback Handler receiving `{ action, table, record }`
      * @returns Unsubscribe function
      */
-    subscribe(topic: string | undefined, callback: RealtimeCallback<T>): () => void;
+    subscribe(topicOrCallback?: string | RealtimeCallback<T>, maybeCallback?: RealtimeCallback<T>): () => void;
+    /**
+     * Helper to subscribe only to 'create' events for this table.
+     */
+    onCreate(callback: RealtimeCallback<T>): () => void;
+    /**
+     * Helper to subscribe only to 'update' events for this table.
+     */
+    onUpdate(callback: RealtimeCallback<T>): () => void;
+    /**
+     * Helper to subscribe only to 'delete' events for this table.
+     */
+    onDelete(callback: RealtimeCallback<T>): () => void;
     /**
      * Unsubscribes from realtime events for this table.
+     *
+     * - `unsubscribe()`: Removes ALL listeners for this table (both wildcard '*' and specific record IDs).
+     * - `unsubscribe('*')`: Removes wildcard listeners for this table.
+     * - `unsubscribe('RECORD_ID')`: Removes listeners for a specific record ID.
+     * - `unsubscribe(topic, callback)`: Removes a specific callback function for that topic.
      */
     unsubscribe(topic?: string, callback?: RealtimeCallback<T>): void;
 }

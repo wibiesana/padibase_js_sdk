@@ -318,27 +318,36 @@ Realtime streaming is powered by Server-Sent Events (SSE) at `/api/realtime`.
 ```javascript
 import { padi } from '@/lib/padi';
 
-// 1. Subscribe to creates, updates, and deletes in the 'posts' table
+// 1. Subscribe to all events (create, update, delete) in the 'posts' table
 const unsubscribe = padi.table('posts').subscribe('*', (e) => {
   console.log('Action:', e.action);   // "create" | "update" | "delete"
-  console.log('Table:', e.table);     // "posts"
+  console.log('Table :', e.table);    // "posts"
   console.log('Record:', e.record);   // { id: "...", title: "...", ... }
 });
 
-// Unsubscribe whenever needed:
+// Call the cleanup function when done:
 unsubscribe();
 
 // 2. Subscribe to a specific record by ID:
 const unsubRecord = padi.table('posts').subscribe('rec_01h8xyz', (e) => {
-  console.log('Post updated:', e.record);
+  console.log('Specific post updated/deleted:', e.action, e.record);
 });
+unsubRecord(); // Stop listening to this specific record
 
-// 3. Global multi-table subscription:
-padi.realtime.subscribe('*', (e) => {
+// 3. Subscribe by action type ('create' | 'update' | 'delete'):
+const unsubCreated = padi.table('posts').subscribe('create', (e) => {
+  console.log('New post published:', e.record);
+});
+// Or use convenience helpers: padi.table('posts').onCreate / onUpdate / onDelete
+unsubCreated();
+
+// 4. Global multi-table subscription:
+const unsubGlobal = padi.realtime.subscribe('*', (e) => {
   console.log(`[REALTIME] Table: ${e.table} | Action: ${e.action}`, e.record);
 });
+unsubGlobal();
 
-// 4. Unsubscribe from all topics:
+// 5. Unsubscribe from all topics & disconnect SSE:
 padi.realtime.unsubscribe();
 ```
 

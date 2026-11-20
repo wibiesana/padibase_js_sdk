@@ -123,6 +123,20 @@ export class RealtimeService extends BaseService {
         }
     }
     /**
+     * Unsubscribes all topics matching a given prefix (e.g. 'tableName' or 'tableName/*')
+     */
+    unsubscribeByPrefix(prefix) {
+        const p = prefix.endsWith('/') ? prefix : `${prefix}/`;
+        for (const key of Array.from(this.subscriptions.keys())) {
+            if (key === prefix || key.startsWith(p)) {
+                this.subscriptions.delete(key);
+            }
+        }
+        if (this.subscriptions.size === 0 && this.isAutoConnectEnabled) {
+            this.disconnect();
+        }
+    }
+    /**
      * Registers a callback triggered when server reports a lagged consumer
      * (meaning some events were missed and a resync/refetch is advised).
      */

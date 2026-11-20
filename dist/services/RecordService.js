@@ -325,29 +325,76 @@ export class RecordService extends BaseService {
     /**
      * Subscribes to realtime events for this table.
      *
-     * @param topic `'*'` for all records in this table, or a specific `recordId`
-     * @param callback Handler receiving `{ action, table, record }`
+     * @param topicOrCallback
+     * - `'*'` (default): all events (create, update, delete) for all records in this table
+     * - `'create'` | `'update'` | `'delete'`: filter by action type for this table
+     * - `'RECORD_ID'`: all events for a specific record ID
+     * - `callback`: directly listen to all events
+     * @param maybeCallback Handler receiving `{ action, table, record }`
      * @returns Unsubscribe function
      */
-    subscribe(topic = '*', callback) {
+    subscribe(topicOrCallback = '*', maybeCallback) {
+        let topic = '*';
+        let callback;
+        if (typeof topicOrCallback === 'function') {
+            topic = '*';
+            callback = topicOrCallback;
+        }
+        else {
+            topic = topicOrCallback || '*';
+            callback = maybeCallback;
+        }
+        const actionFilter = ['create', 'update', 'delete'].includes(topic.toLowerCase())
+            ? topic.toLowerCase()
+            : null;
+        const actualCallback = actionFilter
+            ? (e) => {
+                if (e.action === actionFilter)
+                    callback(e);
+            }
+            : callback;
         let subTopic = this.tableName;
-        if (topic && topic !== '*') {
+        if (topic && topic !== '*' && !actionFilter) {
             subTopic = `${this.tableName}/${topic}`;
         }
-        return this.client.realtime.subscribe(subTopic, callback);
+        return this.client.realtime.subscribe(subTopic, actualCallback);
+    }
+    /**
+     * Helper to subscribe only to 'create' events for this table.
+     */
+    onCreate(callback) {
+        return this.subscribe('create', callback);
+    }
+    /**
+     * Helper to subscribe only to 'update' events for this table.
+     */
+    onUpdate(callback) {
+        return this.subscribe('update', callback);
+    }
+    /**
+     * Helper to subscribe only to 'delete' events for this table.
+     */
+    onDelete(callback) {
+        return this.subscribe('delete', callback);
     }
     /**
      * Unsubscribes from realtime events for this table.
+     *
+     * - `unsubscribe()`: Removes ALL listeners for this table (both wildcard '*' and specific record IDs).
+     * - `unsubscribe('*')`: Removes wildcard listeners for this table.
+     * - `unsubscribe('RECORD_ID')`: Removes listeners for a specific record ID.
+     * - `unsubscribe(topic, callback)`: Removes a specific callback function for that topic.
      */
     unsubscribe(topic, callback) {
         if (!topic) {
-            this.client.realtime.unsubscribe(this.tableName);
+            this.client.realtime.unsubscribeByPrefix(this.tableName);
             return;
         }
-        let subTopic = this.tableName;
-        if (topic !== '*') {
-            subTopic = `${this.tableName}/${topic}`;
+        if (topic === '*') {
+            this.client.realtime.unsubscribe(this.tableName, callback);
+            return;
         }
+        let subTopic = `${this.tableName}/${topic}`;
         this.client.realtime.unsubscribe(subTopic, callback);
     }
 }
