@@ -9,7 +9,9 @@ export interface SSEMessage {
 export type SSECallback = (msg: SSEMessage) => void;
 export type SSEStatusCallback = (status: 'connected' | 'disconnected' | 'reconnecting' | 'error', error?: any) => void;
 export declare class UniversalSSEClient {
+    private static readonly MAX_BUFFER_SIZE;
     private url;
+    private customFetch?;
     private abortController;
     private isExplicitlyClosed;
     private reconnectTimeout;
@@ -18,7 +20,7 @@ export declare class UniversalSSEClient {
     private currentRetryDelay;
     onMessage: SSECallback | null;
     onStatusChange: SSEStatusCallback | null;
-    constructor(url: string);
+    constructor(url: string, customFetch?: typeof fetch);
     setUrl(newUrl: string): void;
     isConnected(): boolean;
     connect(): void;

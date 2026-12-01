@@ -5,9 +5,15 @@
  * Normalizes and joins base URL and a path
  */
 export function buildUrl(baseUrl, path = '', query) {
-    let cleanBase = (baseUrl || '').replace(/\/+$/, '');
-    let cleanPath = (path || '').replace(/^\/+/, '');
-    let url = cleanPath ? `${cleanBase}/${cleanPath}` : cleanBase;
+    let url;
+    if (path && (path.startsWith('http://') || path.startsWith('https://'))) {
+        url = path;
+    }
+    else {
+        const cleanBase = (baseUrl || '').replace(/\/+$/, '');
+        const cleanPath = (path || '').replace(/^\/+/, '');
+        url = cleanPath ? `${cleanBase}/${cleanPath}` : cleanBase;
+    }
     if (query && Object.keys(query).length > 0) {
         const params = serializeQueryParams(query);
         if (params) {

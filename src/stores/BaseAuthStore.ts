@@ -35,8 +35,11 @@ export class BaseAuthStore {
     }
 
     const payload = this.getParsedJwt(this._token);
-    if (!payload || !payload.exp) {
-      return true; // No expiration in token
+    if (!payload) {
+      return false;
+    }
+    if (!payload.exp) {
+      return true; // Valid JWT without expiration claim
     }
 
     const now = Math.floor(Date.now() / 1000);

@@ -6,10 +6,14 @@
  * Normalizes and joins base URL and a path
  */
 export function buildUrl(baseUrl: string, path: string = '', query?: Record<string, any>): string {
-  let cleanBase = (baseUrl || '').replace(/\/+$/, '');
-  let cleanPath = (path || '').replace(/^\/+/, '');
-
-  let url = cleanPath ? `${cleanBase}/${cleanPath}` : cleanBase;
+  let url: string;
+  if (path && (path.startsWith('http://') || path.startsWith('https://'))) {
+    url = path;
+  } else {
+    const cleanBase = (baseUrl || '').replace(/\/+$/, '');
+    const cleanPath = (path || '').replace(/^\/+/, '');
+    url = cleanPath ? `${cleanBase}/${cleanPath}` : cleanBase;
+  }
 
   if (query && Object.keys(query).length > 0) {
     const params = serializeQueryParams(query);

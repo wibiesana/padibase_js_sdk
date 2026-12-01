@@ -1,6 +1,34 @@
 import { BaseService } from './BaseService.js';
+const SEND_OPTION_KEYS = new Set([
+    'method',
+    'headers',
+    'body',
+    'signal',
+    'fetch',
+    'query',
+    'params',
+]);
+function splitSendAndQueryOptions(options = {}) {
+    const sendOptions = {};
+    const queryParams = {
+        ...(options.query || {}),
+        ...(options.params || {}),
+    };
+    for (const [k, v] of Object.entries(options)) {
+        if (SEND_OPTION_KEYS.has(k)) {
+            if (k !== 'query' && k !== 'params') {
+                sendOptions[k] = v;
+            }
+        }
+        else {
+            queryParams[k] = v;
+        }
+    }
+    return { sendOptions, queryParams };
+}
 export class RecordService extends BaseService {
     tableName;
+    actionWrappers = new Map();
     constructor(client, tableName) {
         super(client);
         this.tableName = tableName;
@@ -13,10 +41,11 @@ export class RecordService extends BaseService {
      * @param options Query filters or sorting (relations & projections are handled by backend settings)
      */
     async getList(page = 1, perPage = 30, options = {}) {
+        const { sendOptions, queryParams } = splitSendAndQueryOptions(options);
         return this.client.send(`/api/${encodeURIComponent(this.tableName)}`, {
+            ...sendOptions,
             method: 'GET',
-            query: { page, perPage, ...options },
-            ...options,
+            query: { ...queryParams, page, perPage },
         });
     }
     /**
@@ -24,10 +53,11 @@ export class RecordService extends BaseService {
      * Backend automatically eager-loads configured relations and applies resource projections.
      */
     async getFullList(options = {}) {
+        const { sendOptions, queryParams } = splitSendAndQueryOptions(options);
         return this.client.send(`/api/${encodeURIComponent(this.tableName)}/all`, {
+            ...sendOptions,
             method: 'GET',
-            query: options,
-            ...options,
+            query: queryParams,
         });
     }
     /**
@@ -40,10 +70,11 @@ export class RecordService extends BaseService {
      * Returns the first record matching the query criteria.
      */
     async getFirst(options = {}) {
+        const { sendOptions, queryParams } = splitSendAndQueryOptions(options);
         return this.client.send(`/api/${encodeURIComponent(this.tableName)}/first`, {
+            ...sendOptions,
             method: 'GET',
-            query: options,
-            ...options,
+            query: queryParams,
         });
     }
     /**
@@ -66,9 +97,11 @@ export class RecordService extends BaseService {
      * ```
      */
     async getCount(options = {}) {
+        const { sendOptions, queryParams } = splitSendAndQueryOptions(options);
         const res = await this.client.send(`/api/${encodeURIComponent(this.tableName)}/count`, {
+            ...sendOptions,
             method: 'GET',
-            query: options,
+            query: queryParams,
         });
         return (res && typeof res.count === 'number') ? res.count : (res?.total || 0);
     }
@@ -76,21 +109,23 @@ export class RecordService extends BaseService {
      * Returns a single record by its ID.
      */
     async getOne(id, options = {}) {
+        const { sendOptions, queryParams } = splitSendAndQueryOptions(options);
         return this.client.send(`/api/${encodeURIComponent(this.tableName)}/${encodeURIComponent(id)}`, {
+            ...sendOptions,
             method: 'GET',
-            query: options,
-            ...options,
+            query: queryParams,
         });
     }
     /**
      * Creates a new record. Supports plain object or FormData (for direct file uploads).
      */
     async create(body, options = {}) {
+        const { sendOptions, queryParams } = splitSendAndQueryOptions(options);
         return this.client.send(`/api/${encodeURIComponent(this.tableName)}`, {
+            ...sendOptions,
             method: 'POST',
             body,
-            query: options,
-            ...options,
+            query: queryParams,
         });
     }
     /**
@@ -105,22 +140,24 @@ export class RecordService extends BaseService {
      * ```
      */
     async createBatch(items, options = {}) {
+        const { sendOptions, queryParams } = splitSendAndQueryOptions(options);
         return this.client.send(`/api/${encodeURIComponent(this.tableName)}/batch-create`, {
+            ...sendOptions,
             method: 'POST',
             body: { items },
-            query: options,
-            ...options,
+            query: queryParams,
         });
     }
     /**
      * Updates an existing record by ID.
      */
     async update(id, body, options = {}) {
+        const { sendOptions, queryParams } = splitSendAndQueryOptions(options);
         return this.client.send(`/api/${encodeURIComponent(this.tableName)}/${encodeURIComponent(id)}`, {
+            ...sendOptions,
             method: 'PATCH',
             body,
-            query: options,
-            ...options,
+            query: queryParams,
         });
     }
     /**
@@ -347,17 +384,34 @@ export class RecordService extends BaseService {
         const actionFilter = ['create', 'update', 'delete'].includes(topic.toLowerCase())
             ? topic.toLowerCase()
             : null;
-        const actualCallback = actionFilter
-            ? (e) => {
-                if (e.action === actionFilter)
-                    callback(e);
+        let actualCallback = callback;
+        if (actionFilter) {
+            let byAction = this.actionWrappers.get(actionFilter);
+            if (!byAction) {
+                byAction = new Map();
+                this.actionWrappers.set(actionFilter, byAction);
             }
-            : callback;
+            let wrapper = byAction.get(callback);
+            if (!wrapper) {
+                wrapper = (e) => {
+                    if (e.action === actionFilter)
+                        callback(e);
+                };
+                byAction.set(callback, wrapper);
+            }
+            actualCallback = wrapper;
+        }
         let subTopic = this.tableName;
         if (topic && topic !== '*' && !actionFilter) {
             subTopic = `${this.tableName}/${topic}`;
         }
-        return this.client.realtime.subscribe(subTopic, actualCallback);
+        const unsub = this.client.realtime.subscribe(subTopic, actualCallback);
+        return () => {
+            unsub();
+            if (actionFilter) {
+                this.actionWrappers.get(actionFilter)?.delete(callback);
+            }
+        };
     }
     /**
      * Helper to subscribe only to 'create' events for this table.
@@ -387,11 +441,32 @@ export class RecordService extends BaseService {
      */
     unsubscribe(topic, callback) {
         if (!topic) {
+            this.actionWrappers.clear();
             this.client.realtime.unsubscribeByPrefix(this.tableName);
             return;
         }
         if (topic === '*') {
             this.client.realtime.unsubscribe(this.tableName, callback);
+            return;
+        }
+        const lowerTopic = topic.toLowerCase();
+        if (['create', 'update', 'delete'].includes(lowerTopic)) {
+            if (callback) {
+                const wrapper = this.actionWrappers.get(lowerTopic)?.get(callback);
+                this.actionWrappers.get(lowerTopic)?.delete(callback);
+                if (wrapper) {
+                    this.client.realtime.unsubscribe(this.tableName, wrapper);
+                }
+            }
+            else {
+                const wrappers = this.actionWrappers.get(lowerTopic);
+                if (wrappers) {
+                    for (const wrapper of wrappers.values()) {
+                        this.client.realtime.unsubscribe(this.tableName, wrapper);
+                    }
+                    wrappers.clear();
+                }
+            }
             return;
         }
         let subTopic = `${this.tableName}/${topic}`;

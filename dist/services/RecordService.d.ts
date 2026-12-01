@@ -2,6 +2,7 @@ import { BaseService } from './BaseService.js';
 import type { RecordModel, ListResult, RecordListOptions, RecordFullListOptions, RecordOptions, SendOptions, RecordAuthResponse, RealtimeCallback, CommonQueryParams, BatchDeleteResult } from '../types.js';
 export declare class RecordService<T = RecordModel> extends BaseService {
     readonly tableName: string;
+    private actionWrappers;
     constructor(client: any, tableName: string);
     /**
      * Returns a paginated records list.

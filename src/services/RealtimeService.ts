@@ -57,9 +57,9 @@ export class RealtimeService extends BaseService {
    * Manually establishes SSE connection
    */
   connect(): void {
+    const url = this.buildRealtimeUrl();
     if (!this.sseClient) {
-      const url = this.buildRealtimeUrl();
-      this.sseClient = new UniversalSSEClient(url);
+      this.sseClient = new UniversalSSEClient(url, this.client.customFetch);
 
       this.sseClient.onMessage = (msg: SSEMessage) => {
         this.handleMessage(msg);
@@ -68,6 +68,8 @@ export class RealtimeService extends BaseService {
       this.sseClient.onStatusChange = (status, err) => {
         // Dispatched if consumers want to listen
       };
+    } else {
+      this.sseClient.setUrl(url);
     }
 
     this.sseClient.connect();
@@ -149,9 +151,10 @@ export class RealtimeService extends BaseService {
    * Unsubscribes all topics matching a given prefix (e.g. 'tableName' or 'tableName/*')
    */
   unsubscribeByPrefix(prefix: string): void {
-    const p = prefix.endsWith('/') ? prefix : `${prefix}/`;
+    const normalizedPrefix = this.normalizeTopic(prefix);
+    const p = normalizedPrefix.endsWith('/') ? normalizedPrefix : `${normalizedPrefix}/`;
     for (const key of Array.from(this.subscriptions.keys())) {
-      if (key === prefix || key.startsWith(p)) {
+      if (key === normalizedPrefix || key.startsWith(p)) {
         this.subscriptions.delete(key);
       }
     }

@@ -2,7 +2,9 @@
  * Universal Server-Sent Events (SSE) client for Browser, Node.js 18+, Bun, and Deno
  */
 export class UniversalSSEClient {
+    static MAX_BUFFER_SIZE = 1024 * 1024; // 1 MiB
     url;
+    customFetch;
     abortController = null;
     isExplicitlyClosed = false;
     reconnectTimeout = null;
@@ -11,8 +13,9 @@ export class UniversalSSEClient {
     currentRetryDelay = 2000;
     onMessage = null;
     onStatusChange = null;
-    constructor(url) {
+    constructor(url, customFetch) {
         this.url = url;
+        this.customFetch = customFetch;
     }
     setUrl(newUrl) {
         const changed = this.url !== newUrl;
@@ -28,6 +31,10 @@ export class UniversalSSEClient {
     connect() {
         if (this.isConnected())
             return;
+        if (this.reconnectTimeout) {
+            clearTimeout(this.reconnectTimeout);
+            this.reconnectTimeout = null;
+        }
         this.isExplicitlyClosed = false;
         this.startStream();
     }
@@ -60,10 +67,19 @@ export class UniversalSSEClient {
     async startStream() {
         if (this.isExplicitlyClosed)
             return;
+        if (this.reconnectTimeout) {
+            clearTimeout(this.reconnectTimeout);
+            this.reconnectTimeout = null;
+        }
+        if (this.abortController) {
+            this.abortController.abort();
+            this.abortController = null;
+        }
         this.abortController = new AbortController();
         const signal = this.abortController.signal;
         try {
-            const response = await fetch(this.url, {
+            const fetchFn = this.customFetch || fetch;
+            const response = await fetchFn(this.url, {
                 method: 'GET',
                 headers: {
                     'Accept': 'text/event-stream',
@@ -83,61 +99,79 @@ export class UniversalSSEClient {
             const reader = response.body.getReader();
             const decoder = new TextDecoder('utf-8');
             let buffer = '';
-            while (!signal.aborted) {
-                const { value, done } = await reader.read();
-                if (done)
-                    break;
-                buffer += decoder.decode(value, { stream: true });
-                const lines = buffer.split(/\r\n|\r|\n/);
-                // Keep the last partial line in the buffer
-                buffer = lines.pop() || '';
-                let currentEvent = 'message';
-                let currentData = '';
-                let currentId = '';
-                for (const line of lines) {
-                    if (line.trim() === '') {
-                        // Dispatch event when empty line encountered
-                        if (currentData) {
-                            // Strip trailing newline if any
-                            if (currentData.endsWith('\n')) {
-                                currentData = currentData.slice(0, -1);
+            let currentEvent = 'message';
+            let currentData = '';
+            let currentId = '';
+            try {
+                while (!signal.aborted) {
+                    const { value, done } = await reader.read();
+                    if (done)
+                        break;
+                    buffer += decoder.decode(value, { stream: true });
+                    if (buffer.length > UniversalSSEClient.MAX_BUFFER_SIZE) {
+                        throw new Error('SSE stream buffer exceeded maximum allowed size');
+                    }
+                    const lines = buffer.split(/\r\n|\r|\n/);
+                    // Keep the last partial line in the buffer
+                    buffer = lines.pop() || '';
+                    for (const line of lines) {
+                        if (line.trim() === '') {
+                            // Dispatch event when empty line encountered
+                            if (currentData) {
+                                if (currentData.endsWith('\n')) {
+                                    currentData = currentData.slice(0, -1);
+                                }
+                                if (this.onMessage) {
+                                    try {
+                                        this.onMessage({
+                                            event: currentEvent,
+                                            data: currentData,
+                                            id: currentId,
+                                        });
+                                    }
+                                    catch (listenerErr) {
+                                        console.error('[PadiBase SSE] Listener error:', listenerErr);
+                                    }
+                                }
                             }
-                            if (this.onMessage) {
-                                this.onMessage({
-                                    event: currentEvent,
-                                    data: currentData,
-                                    id: currentId,
-                                });
+                            currentEvent = 'message';
+                            currentData = '';
+                            currentId = '';
+                            continue;
+                        }
+                        if (line.startsWith(':')) {
+                            // Comment or keep-alive ping, ignore
+                            continue;
+                        }
+                        const colonIdx = line.indexOf(':');
+                        let field = line;
+                        let val = '';
+                        if (colonIdx !== -1) {
+                            field = line.substring(0, colonIdx);
+                            val = line.substring(colonIdx + 1);
+                            if (val.startsWith(' ')) {
+                                val = val.substring(1);
                             }
                         }
-                        currentEvent = 'message';
-                        currentData = '';
-                        currentId = '';
-                        continue;
-                    }
-                    if (line.startsWith(':')) {
-                        // Comment or keep-alive ping, ignore
-                        continue;
-                    }
-                    const colonIdx = line.indexOf(':');
-                    let field = line;
-                    let val = '';
-                    if (colonIdx !== -1) {
-                        field = line.substring(0, colonIdx);
-                        val = line.substring(colonIdx + 1);
-                        if (val.startsWith(' ')) {
-                            val = val.substring(1);
+                        if (field === 'event') {
+                            currentEvent = val;
+                        }
+                        else if (field === 'data') {
+                            currentData += (currentData ? '\n' : '') + val;
+                        }
+                        else if (field === 'id') {
+                            currentId = val;
                         }
                     }
-                    if (field === 'event') {
-                        currentEvent = val;
-                    }
-                    else if (field === 'data') {
-                        currentData += (currentData ? '\n' : '') + val;
-                    }
-                    else if (field === 'id') {
-                        currentId = val;
-                    }
+                }
+            }
+            finally {
+                await reader.cancel().catch(() => { });
+                try {
+                    reader.releaseLock();
+                }
+                catch {
+                    // ignore if already released
                 }
             }
             // Stream ended cleanly

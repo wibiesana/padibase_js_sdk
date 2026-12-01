@@ -12,7 +12,9 @@ export type SSECallback = (msg: SSEMessage) => void;
 export type SSEStatusCallback = (status: 'connected' | 'disconnected' | 'reconnecting' | 'error', error?: any) => void;
 
 export class UniversalSSEClient {
+  private static readonly MAX_BUFFER_SIZE = 1024 * 1024; // 1 MiB
   private url: string;
+  private customFetch?: typeof fetch;
   private abortController: AbortController | null = null;
   private isExplicitlyClosed: boolean = false;
   private reconnectTimeout: any = null;
@@ -23,8 +25,9 @@ export class UniversalSSEClient {
   public onMessage: SSECallback | null = null;
   public onStatusChange: SSEStatusCallback | null = null;
 
-  constructor(url: string) {
+  constructor(url: string, customFetch?: typeof fetch) {
     this.url = url;
+    this.customFetch = customFetch;
   }
 
   setUrl(newUrl: string): void {
@@ -43,6 +46,10 @@ export class UniversalSSEClient {
   connect(): void {
     if (this.isConnected()) return;
 
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
+    }
     this.isExplicitlyClosed = false;
     this.startStream();
   }
@@ -78,11 +85,21 @@ export class UniversalSSEClient {
   private async startStream(): Promise<void> {
     if (this.isExplicitlyClosed) return;
 
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
+    }
+    if (this.abortController) {
+      this.abortController.abort();
+      this.abortController = null;
+    }
+
     this.abortController = new AbortController();
     const signal = this.abortController.signal;
 
     try {
-      const response = await fetch(this.url, {
+      const fetchFn = this.customFetch || fetch;
+      const response = await fetchFn(this.url, {
         method: 'GET',
         headers: {
           'Accept': 'text/event-stream',
@@ -106,65 +123,80 @@ export class UniversalSSEClient {
       const reader = response.body.getReader();
       const decoder = new TextDecoder('utf-8');
       let buffer = '';
+      let currentEvent = 'message';
+      let currentData = '';
+      let currentId = '';
 
-      while (!signal.aborted) {
-        const { value, done } = await reader.read();
-        if (done) break;
+      try {
+        while (!signal.aborted) {
+          const { value, done } = await reader.read();
+          if (done) break;
 
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split(/\r\n|\r|\n/);
-        // Keep the last partial line in the buffer
-        buffer = lines.pop() || '';
+          buffer += decoder.decode(value, { stream: true });
+          if (buffer.length > UniversalSSEClient.MAX_BUFFER_SIZE) {
+            throw new Error('SSE stream buffer exceeded maximum allowed size');
+          }
 
-        let currentEvent = 'message';
-        let currentData = '';
-        let currentId = '';
+          const lines = buffer.split(/\r\n|\r|\n/);
+          // Keep the last partial line in the buffer
+          buffer = lines.pop() || '';
 
-        for (const line of lines) {
-          if (line.trim() === '') {
-            // Dispatch event when empty line encountered
-            if (currentData) {
-              // Strip trailing newline if any
-              if (currentData.endsWith('\n')) {
-                currentData = currentData.slice(0, -1);
+          for (const line of lines) {
+            if (line.trim() === '') {
+              // Dispatch event when empty line encountered
+              if (currentData) {
+                if (currentData.endsWith('\n')) {
+                  currentData = currentData.slice(0, -1);
+                }
+                if (this.onMessage) {
+                  try {
+                    this.onMessage({
+                      event: currentEvent,
+                      data: currentData,
+                      id: currentId,
+                    });
+                  } catch (listenerErr) {
+                    console.error('[PadiBase SSE] Listener error:', listenerErr);
+                  }
+                }
               }
-              if (this.onMessage) {
-                this.onMessage({
-                  event: currentEvent,
-                  data: currentData,
-                  id: currentId,
-                });
+              currentEvent = 'message';
+              currentData = '';
+              currentId = '';
+              continue;
+            }
+
+            if (line.startsWith(':')) {
+              // Comment or keep-alive ping, ignore
+              continue;
+            }
+
+            const colonIdx = line.indexOf(':');
+            let field = line;
+            let val = '';
+            if (colonIdx !== -1) {
+              field = line.substring(0, colonIdx);
+              val = line.substring(colonIdx + 1);
+              if (val.startsWith(' ')) {
+                val = val.substring(1);
               }
             }
-            currentEvent = 'message';
-            currentData = '';
-            currentId = '';
-            continue;
-          }
 
-          if (line.startsWith(':')) {
-            // Comment or keep-alive ping, ignore
-            continue;
-          }
-
-          const colonIdx = line.indexOf(':');
-          let field = line;
-          let val = '';
-          if (colonIdx !== -1) {
-            field = line.substring(0, colonIdx);
-            val = line.substring(colonIdx + 1);
-            if (val.startsWith(' ')) {
-              val = val.substring(1);
+            if (field === 'event') {
+              currentEvent = val;
+            } else if (field === 'data') {
+              currentData += (currentData ? '\n' : '') + val;
+            } else if (field === 'id') {
+              currentId = val;
             }
           }
-
-          if (field === 'event') {
-            currentEvent = val;
-          } else if (field === 'data') {
-            currentData += (currentData ? '\n' : '') + val;
-          } else if (field === 'id') {
-            currentId = val;
-          }
+        }
+      } finally {
+        await reader.cancel().catch(() => {});
+        try {
+          reader.releaseLock();
+        } catch {
+          // ignore if already released
         }
       }
 

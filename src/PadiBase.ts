@@ -260,7 +260,9 @@ export class PadiBase {
 
     if (body !== undefined && body !== null && !isFormData && !isBlob && !isBuffer && !isUrlParams) {
       if (typeof body === 'object') {
-        headers['Content-Type'] = headers['Content-Type'] || headers['content-type'] || 'application/json';
+        if (!headers['Content-Type'] && !headers['content-type']) {
+          headers['Content-Type'] = 'application/json';
+        }
         body = JSON.stringify(body);
       }
     }
