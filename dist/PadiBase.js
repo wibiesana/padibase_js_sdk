@@ -7,6 +7,8 @@ import { RealtimeService } from './services/RealtimeService.js';
 import { AuthService } from './services/AuthService.js';
 import { AdminService } from './services/AdminService.js';
 import { CollectionService } from './services/CollectionService.js';
+import { CronService } from './services/CronService.js';
+import { FunctionService } from './services/FunctionService.js';
 /**
  * PadiBase Client - High-performance BaaS SDK
  *
@@ -49,6 +51,8 @@ export class PadiBase {
     admins;
     collections;
     tables;
+    cron;
+    functions;
     recordServices = new Map();
     constructor(baseUrl = 'http://127.0.0.1:8085', config = {}) {
         this.baseUrl = baseUrl.replace(/\/+$/, '');
@@ -61,6 +65,8 @@ export class PadiBase {
         this.admins = new AdminService(this);
         this.collections = new CollectionService(this);
         this.tables = this.collections;
+        this.cron = new CronService(this);
+        this.functions = new FunctionService(this);
         if (config.autoRealtime !== undefined) {
             this.realtime.autoConnect = config.autoRealtime;
         }
@@ -153,6 +159,12 @@ export class PadiBase {
      */
     async endpoint(endpointPath, options = {}) {
         return this.custom(endpointPath, options);
+    }
+    /**
+     * Calls a server-side JS function (`/api/fn/{*path}`).
+     */
+    async fn(functionPath, options = {}) {
+        return this.functions.invoke(functionPath, options);
     }
     // ==========================================
     // Direct HTTP Methods

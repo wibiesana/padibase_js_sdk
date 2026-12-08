@@ -5,6 +5,8 @@ import { RealtimeService } from './services/RealtimeService.js';
 import { AuthService } from './services/AuthService.js';
 import { AdminService } from './services/AdminService.js';
 import { CollectionService } from './services/CollectionService.js';
+import { CronService } from './services/CronService.js';
+import { FunctionService } from './services/FunctionService.js';
 import type { SendOptions, RecordModel, TransactionOperation, TransactionResult } from './types.js';
 export interface PadiBaseConfig {
     authStore?: BaseAuthStore;
@@ -53,6 +55,8 @@ export declare class PadiBase {
     readonly admins: AdminService;
     readonly collections: CollectionService;
     readonly tables: CollectionService;
+    readonly cron: CronService;
+    readonly functions: FunctionService;
     private recordServices;
     constructor(baseUrl?: string, config?: PadiBaseConfig);
     /**
@@ -120,6 +124,10 @@ export declare class PadiBase {
      * Alias for custom()
      */
     endpoint<T = any>(endpointPath: string, options?: SendOptions): Promise<T>;
+    /**
+     * Calls a server-side JS function (`/api/fn/{*path}`).
+     */
+    fn<T = any>(functionPath: string, options?: SendOptions): Promise<T>;
     /**
      * Sends a GET request
      */

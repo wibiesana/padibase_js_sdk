@@ -5,3 +5,5 @@ export * from './RealtimeService.js';
 export * from './AuthService.js';
 export * from './AdminService.js';
 export * from './CollectionService.js';
+export * from './CronService.js';
+export * from './FunctionService.js';

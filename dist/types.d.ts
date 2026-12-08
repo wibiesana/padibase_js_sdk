@@ -109,4 +109,57 @@ export interface CollectionModel {
     auto_load_relations?: boolean;
     [key: string]: any;
 }
+export type CronJobType = 'sql' | 'http';
+export interface CronJobModel {
+    id: string;
+    name: string;
+    schedule: string;
+    job_type: CronJobType | string;
+    enabled: boolean;
+    sql_query?: string | null;
+    http_method?: string | null;
+    http_url?: string | null;
+    http_headers?: Record<string, string> | null;
+    http_body?: string | null;
+    last_run_at?: string | null;
+    last_status?: string | null;
+    last_duration_ms?: number | null;
+    last_error?: string | null;
+    last_result?: string | null;
+    next_run_at?: string | null;
+    created_at: string;
+    updated_at: string;
+}
+export interface CronJobCreateParams {
+    name: string;
+    schedule: string;
+    job_type?: CronJobType;
+    enabled?: boolean;
+    sql_query?: string | null;
+    http_method?: string | null;
+    http_url?: string | null;
+    http_headers?: Record<string, string> | null;
+    http_body?: string | null;
+}
+export type CronJobUpdateParams = Partial<CronJobCreateParams>;
+export interface CronExecutionResult {
+    job_id: string;
+    status: string;
+    duration_ms: number;
+    result?: string | null;
+    error?: string | null;
+}
+export interface FunctionMeta {
+    name: string;
+    path: string;
+    endpoint: string;
+    methods: string[];
+    rule: string;
+    timeout_ms: number;
+    size_bytes: number;
+    updated_at: string;
+}
+export interface FunctionSource extends FunctionMeta {
+    code: string;
+}
 //# sourceMappingURL=types.d.ts.map

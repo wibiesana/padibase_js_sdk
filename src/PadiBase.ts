@@ -8,6 +8,8 @@ import { RealtimeService } from './services/RealtimeService.js';
 import { AuthService } from './services/AuthService.js';
 import { AdminService } from './services/AdminService.js';
 import { CollectionService } from './services/CollectionService.js';
+import { CronService } from './services/CronService.js';
+import { FunctionService } from './services/FunctionService.js';
 import type {
   SendOptions,
   RecordModel,
@@ -64,6 +66,8 @@ export class PadiBase {
   readonly admins: AdminService;
   readonly collections: CollectionService;
   readonly tables: CollectionService;
+  readonly cron: CronService;
+  readonly functions: FunctionService;
 
   private recordServices: Map<string, RecordService<any>> = new Map();
 
@@ -79,6 +83,8 @@ export class PadiBase {
     this.admins = new AdminService(this);
     this.collections = new CollectionService(this);
     this.tables = this.collections;
+    this.cron = new CronService(this);
+    this.functions = new FunctionService(this);
 
     if (config.autoRealtime !== undefined) {
       this.realtime.autoConnect = config.autoRealtime;
@@ -191,6 +197,13 @@ export class PadiBase {
    */
   async endpoint<T = any>(endpointPath: string, options: SendOptions = {}): Promise<T> {
     return this.custom<T>(endpointPath, options);
+  }
+
+  /**
+   * Calls a server-side JS function (`/api/fn/{*path}`).
+   */
+  async fn<T = any>(functionPath: string, options: SendOptions = {}): Promise<T> {
+    return this.functions.invoke<T>(functionPath, options);
   }
 
   // ==========================================
