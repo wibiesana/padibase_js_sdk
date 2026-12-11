@@ -79,7 +79,7 @@ export interface BatchDeleteResult {
 
 export interface TransactionOperation {
   action: 'create' | 'update' | 'delete' | 'insert' | 'sql' | string;
-  collection?: string;
+  table?: string;
   id?: string;
   data?: Record<string, any>;
   sql?: string;

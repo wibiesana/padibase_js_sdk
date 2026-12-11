@@ -479,8 +479,8 @@ describe('PadiBase SDK Core Tests', () => {
 
     // Transaction
     const tx = await client.transaction([
-      { action: 'create', collection: 'posts', data: { title: 'First' } },
-      { action: 'create', collection: 'posts', data: { title: 'Second' } },
+      { action: 'create', table: 'posts', data: { title: 'First' } },
+      { action: 'create', table: 'posts', data: { title: 'Second' } },
     ]);
     assert.equal(tx.committed, true);
     assert.equal(tx.total_operations, 2);
