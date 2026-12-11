@@ -43,10 +43,10 @@ Engineered for ultra-fast performance, zero external dependencies, **direct HTTP
 
 ## 📦 Installation & Setup
 
-### Option 1: Install from your local project directory
+### Option 1: Install from npm
 ```bash
 # Inside your frontend app root:
-npm install ./padi_js_sdk
+npm i padibase
 ```
 
 ### Option 2: Direct ESM import
