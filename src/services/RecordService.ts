@@ -256,8 +256,9 @@ export class RecordService<T = RecordModel> extends BaseService {
   async authWithPassword(
     identity: string,
     password: string,
-    options: SendOptions = {}
+    options: SendOptions & { remember?: boolean } = {}
   ): Promise<RecordAuthResponse<T>> {
+    const { remember, ...sendOptions } = options;
     const res = await this.client.send<RecordAuthResponse<T>>(
       `/api/${encodeURIComponent(this.tableName)}/login`,
       {
@@ -267,8 +268,9 @@ export class RecordService<T = RecordModel> extends BaseService {
           email: identity,
           username: identity,
           password,
+          ...(remember === undefined ? {} : { remember }),
         },
-        ...options,
+        ...sendOptions,
       }
     );
 

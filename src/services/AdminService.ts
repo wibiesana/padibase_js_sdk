@@ -20,12 +20,13 @@ export class AdminService extends BaseService {
   async authWithPassword(
     identity: string,
     password: string,
-    options: SendOptions = {}
+    options: SendOptions & { remember?: boolean } = {}
   ): Promise<AdminAuthResponse> {
+    const { remember, ...sendOptions } = options;
     const res = await this.client.send<AdminAuthResponse>('/api/admins/auth-with-password', {
       method: 'POST',
-      body: { identity, password },
-      ...options,
+      body: remember === undefined ? { identity, password } : { identity, password, remember },
+      ...sendOptions,
     });
 
     if (res && res.token) {
