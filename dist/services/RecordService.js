@@ -78,7 +78,7 @@ export class RecordService extends BaseService {
         });
     }
     /**
-     * Helper that retrieves the first record matching a filter string (PocketBase style).
+     * Helper that retrieves the first record matching a filter string.
      *
      * @example
      * ```ts

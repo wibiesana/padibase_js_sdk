@@ -16,7 +16,7 @@ export class BaseAuthStore {
         return this._record;
     }
     /**
-     * Alias for record to match PocketBase conventions
+     * Alias for record
      */
     get model() {
         return this._record;

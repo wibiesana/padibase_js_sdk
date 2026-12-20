@@ -26,7 +26,7 @@ export declare class RecordService<T = RecordModel> extends BaseService {
      */
     getFirst(options?: RecordOptions): Promise<T>;
     /**
-     * Helper that retrieves the first record matching a filter string (PocketBase style).
+     * Helper that retrieves the first record matching a filter string.
      *
      * @example
      * ```ts

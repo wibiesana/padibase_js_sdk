@@ -10,7 +10,7 @@ export declare class BaseAuthStore {
     get token(): string;
     get record(): any;
     /**
-     * Alias for record to match PocketBase conventions
+     * Alias for record
      */
     get model(): any;
     get isValid(): boolean;
