@@ -143,16 +143,20 @@ export class PadiBase {
         });
     }
     /**
-     * Calls a dynamic custom SQL endpoint configured in PadiBase dashboard (`/api/custom/{*path}`).
+     * Calls a server-side JS function (`/api/fn/{*path}`), or a custom route if the path starts with `/api/`.
      *
      * @example
      * ```ts
      * const stats = await padi.custom('stats/dashboard', { method: 'GET' });
+     * const customRoute = await padi.custom('/api/stats/dashboard', { method: 'GET' });
      * ```
      */
     async custom(endpointPath, options = {}) {
-        const cleanPath = (endpointPath || '').replace(/^\/+/, '');
-        return this.send(`/api/custom/${cleanPath}`, options);
+        const trimmed = (endpointPath || '').trim();
+        if (trimmed.startsWith('/api/') || trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+            return this.send(trimmed, options);
+        }
+        return this.functions.invoke(trimmed, options);
     }
     /**
      * Alias for custom()

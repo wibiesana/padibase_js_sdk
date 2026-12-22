@@ -1,22 +1,25 @@
 import { BaseService } from './BaseService.js';
-import type { SendOptions, CollectionModel } from '../types.js';
+import type { SendOptions, CollectionModel, ListResult } from '../types.js';
+
+export type CollectionListResult = ListResult<CollectionModel> & { engine?: string };
 
 export class CollectionService extends BaseService {
   /**
    * List all collections/tables in the database.
    */
-  async getList(options: SendOptions = {}): Promise<CollectionModel[]> {
-    return this.client.send<CollectionModel[]>('/api/collections', {
+  async getList(options: SendOptions = {}): Promise<CollectionListResult> {
+    return this.client.send<CollectionListResult>('/api/collections', {
       method: 'GET',
       ...options,
     });
   }
 
   /**
-   * Alias for getList
+   * Returns just the array of all collections/tables.
    */
   async getAll(options: SendOptions = {}): Promise<CollectionModel[]> {
-    return this.getList(options);
+    const res = await this.getList(options);
+    return Array.isArray(res) ? res : (res?.items || []);
   }
 
   /**

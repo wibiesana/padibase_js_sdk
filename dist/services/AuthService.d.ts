@@ -9,7 +9,9 @@ export declare class AuthService extends BaseService {
      * Log in with email/username and password.
      * On success, the token and user record are automatically stored in padi.authStore.
      */
-    login<T = RecordModel>(identity: string, password: string, options?: SendOptions): Promise<RecordAuthResponse<T>>;
+    login<T = RecordModel>(identity: string, password: string, options?: SendOptions & {
+        remember?: boolean;
+    }): Promise<RecordAuthResponse<T>>;
     /**
      * Register a new user account.
      */

@@ -213,6 +213,7 @@ export class RecordService extends BaseService {
      * Token & record are automatically saved to client.authStore.
      */
     async authWithPassword(identity, password, options = {}) {
+        const { remember, ...sendOptions } = options;
         const res = await this.client.send(`/api/${encodeURIComponent(this.tableName)}/login`, {
             method: 'POST',
             body: {
@@ -220,8 +221,9 @@ export class RecordService extends BaseService {
                 email: identity,
                 username: identity,
                 password,
+                ...(remember === undefined ? {} : { remember }),
             },
-            ...options,
+            ...sendOptions,
         });
         if (res && res.token) {
             this.client.authStore.save(res.token, res.record);

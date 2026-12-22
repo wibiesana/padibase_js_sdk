@@ -15,10 +15,11 @@ export class AdminService extends BaseService {
      * On success, the admin token is saved into client.authStore.
      */
     async authWithPassword(identity, password, options = {}) {
+        const { remember, ...sendOptions } = options;
         const res = await this.client.send('/api/admins/auth-with-password', {
             method: 'POST',
-            body: { identity, password },
-            ...options,
+            body: remember === undefined ? { identity, password } : { identity, password, remember },
+            ...sendOptions,
         });
         if (res && res.token) {
             this.client.authStore.save(res.token, res.admin);

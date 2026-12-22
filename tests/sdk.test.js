@@ -179,12 +179,13 @@ describe('PadiBase SDK Core Tests', () => {
     const storageUrl = padi.storage.getUrl('avatars', 'avatar.png', { download: 1 });
     assert.equal(storageUrl, 'http://127.0.0.1:8085/api/storage/avatars/avatar.png?download=1');
 
-    // Legacy 3-arg URL compatibility
-    const url = padi.files.getUrl('users', 'rec_1', 'avatar.png', { thumb: '100x100' });
-    assert.equal(url, 'http://127.0.0.1:8085/api/files/users/rec_1/avatar.png?thumb=100x100');
+    // Shorthand bucket/filename URL
+    const shortUrl = padi.files.getUrl('avatars/avatar.png', { download: 1 });
+    assert.equal(shortUrl, 'http://127.0.0.1:8085/api/storage/avatars/avatar.png?download=1');
 
-    const urlFromObj = padi.files.getUrl({ table: 'posts', id: 'p_2' }, 'cover.jpg');
-    assert.equal(urlFromObj, 'http://127.0.0.1:8085/api/files/posts/p_2/cover.jpg');
+    // Direct storage path URL
+    const directUrl = padi.files.getUrl('/api/storage/posts/cover.jpg');
+    assert.equal(directUrl, 'http://127.0.0.1:8085/api/storage/posts/cover.jpg');
 
     // Test storage.upload(bucket, file)
     let capturedUrl = '';
@@ -420,7 +421,14 @@ describe('PadiBase SDK Core Tests', () => {
       }
       if (url.endsWith('/api/collections')) {
         return new Response(
-          JSON.stringify([{ id: 'c_1', name: 'posts' }, { id: 'c_2', name: 'users' }]),
+          JSON.stringify({
+            page: 1,
+            perPage: 2,
+            totalItems: 2,
+            totalPages: 1,
+            items: [{ id: 'c_1', name: 'posts' }, { id: 'c_2', name: 'users' }],
+            engine: 'sqlite',
+          }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
       }
@@ -442,8 +450,13 @@ describe('PadiBase SDK Core Tests', () => {
 
     // Collections
     const list = await client.collections.getList();
-    assert.equal(list.length, 2);
-    assert.equal(list[0].name, 'posts');
+    assert.equal(list.totalItems, 2);
+    assert.equal(list.items.length, 2);
+    assert.equal(list.items[0].name, 'posts');
+
+    const all = await client.collections.getAll();
+    assert.equal(all.length, 2);
+    assert.equal(all[1].name, 'users');
   });
 
   test('PadiBase batch/transactions, custom SQL, and dynamic custom endpoints', async () => {
@@ -463,7 +476,7 @@ describe('PadiBase SDK Core Tests', () => {
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
       }
-      if (url.includes('/api/custom/reports/monthly')) {
+      if (url.includes('/api/fn/reports/monthly')) {
         return new Response(
           JSON.stringify({ revenue: 50000 }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }

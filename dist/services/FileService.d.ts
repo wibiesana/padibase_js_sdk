@@ -19,12 +19,9 @@ export declare class FileService extends BaseService {
      * Supports:
      * - `getUrl('/api/storage/avatars/photo.png')`
      * - `getUrl('avatars', 'photo.png', { download: 1 })`
-     * - Legacy: `getUrl('users', 'rec_1', 'avatar.png', { thumb: '100x100' })`
+     * - `getUrl('avatars/photo.png', { download: 1 })`
      */
-    getUrl(bucketOrTable: string | {
-        table?: string;
-        id?: string;
-    }, filenameOrRecordId?: string | Record<string, any>, filenameOrQuery?: string | Record<string, any>, query?: Record<string, any>): string;
+    getUrl(bucketOrPath: string, filenameOrQuery?: string | Record<string, any>, query?: Record<string, any>): string;
     /**
      * Uploads a file to a Storage bucket and returns its URL & metadata so you can save the link in any table column.
      *
@@ -34,7 +31,7 @@ export declare class FileService extends BaseService {
      * await padi.table('users').update(userId, { avatar_url: uploaded.url });
      * ```
      */
-    upload(bucket: string, fileOrRecordId: any, optionsOrFile?: SendOptions | any, legacyFieldName?: string, legacyOptions?: SendOptions): Promise<StorageUploadResult>;
+    upload(bucket: string, file: any, options?: SendOptions): Promise<StorageUploadResult>;
     /**
      * Deletes a file from a Storage bucket.
      */

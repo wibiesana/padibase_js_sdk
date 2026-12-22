@@ -9,6 +9,7 @@ export class AuthService extends BaseService {
      * On success, the token and user record are automatically stored in padi.authStore.
      */
     async login(identity, password, options = {}) {
+        const { remember, ...sendOptions } = options;
         const res = await this.client.send('/api/auth/login', {
             method: 'POST',
             body: {
@@ -16,8 +17,9 @@ export class AuthService extends BaseService {
                 email: identity,
                 username: identity,
                 password,
+                ...(remember === undefined ? {} : { remember }),
             },
-            ...options,
+            ...sendOptions,
         });
         if (res && res.token) {
             this.client.authStore.save(res.token, res.record);

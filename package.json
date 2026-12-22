@@ -1,6 +1,6 @@
 {
   "name": "padibase",
-  "version": "0.1.0",
+  "version": "0.1.3",
   "description": "JavaScript/TypeScript SDK for PadiBase (Backend-as-a-Service in Rust)",
   "type": "module",
   "main": "./dist/index.js",

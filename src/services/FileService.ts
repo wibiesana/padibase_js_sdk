@@ -21,59 +21,42 @@ export class FileService extends BaseService {
    * Supports:
    * - `getUrl('/api/storage/avatars/photo.png')`
    * - `getUrl('avatars', 'photo.png', { download: 1 })`
-   * - Legacy: `getUrl('users', 'rec_1', 'avatar.png', { thumb: '100x100' })`
+   * - `getUrl('avatars/photo.png', { download: 1 })`
    */
   getUrl(
-    bucketOrTable: string | { table?: string; id?: string },
-    filenameOrRecordId?: string | Record<string, any>,
+    bucketOrPath: string,
     filenameOrQuery?: string | Record<string, any>,
     query?: Record<string, any>
   ): string {
-    // Legacy object form: getUrl({ table: 'posts', id: 'p_2' }, 'cover.jpg', query)
-    if (typeof bucketOrTable === 'object' && bucketOrTable !== null) {
-      const tblName = bucketOrTable.table || '';
-      const recId = bucketOrTable.id || '';
-      const fName = typeof filenameOrRecordId === 'string' ? filenameOrRecordId : '';
-      const q = typeof filenameOrQuery === 'object' ? filenameOrQuery : query;
-      const path = `/api/files/${encodeURIComponent(tblName)}/${encodeURIComponent(recId)}/${encodeURIComponent(fName)}`;
-      return this.client.buildUrl(path, q);
-    }
-
-    const first = (bucketOrTable || '').trim();
+    const first = (bucketOrPath || '').trim();
 
     // Direct path or full URL: getUrl('/api/storage/avatars/pic.png', { download: 1 })
     if (
       first.startsWith('http://') ||
       first.startsWith('https://') ||
-      first.startsWith('/api/storage/') ||
-      first.startsWith('/api/files/')
+      first.startsWith('/api/storage/')
     ) {
-      const q = typeof filenameOrRecordId === 'object' ? filenameOrRecordId : query;
+      const q = typeof filenameOrQuery === 'object' ? filenameOrQuery : query;
       return this.client.buildUrl(first, q);
     }
 
-    // Legacy 3-string form: getUrl('users', 'rec_1', 'avatar.png', query)
-    if (typeof filenameOrRecordId === 'string' && typeof filenameOrQuery === 'string') {
-      const path = `/api/files/${encodeURIComponent(first)}/${encodeURIComponent(filenameOrRecordId)}/${encodeURIComponent(filenameOrQuery)}`;
+    // Storage bucket + filename form: getUrl('avatars', 'photo.png', query)
+    if (typeof filenameOrQuery === 'string') {
+      const path = `/api/storage/${encodeURIComponent(first)}/${encodeURIComponent(filenameOrQuery)}`;
       return this.client.buildUrl(path, query);
     }
 
-    // Storage bucket + filename form: getUrl('avatars', 'photo.png', query)
-    if (typeof filenameOrRecordId === 'string') {
-      const q = typeof filenameOrQuery === 'object' ? filenameOrQuery : query;
-      const path = `/api/storage/${encodeURIComponent(first)}/${encodeURIComponent(filenameOrRecordId)}`;
-      return this.client.buildUrl(path, q);
-    }
+    const q = typeof filenameOrQuery === 'object' ? filenameOrQuery : query;
 
     // Shorthand 'bucket/filename'
     if (first.includes('/')) {
       const [bucket, ...rest] = first.split('/');
       const fname = rest.join('/');
       const path = `/api/storage/${encodeURIComponent(bucket)}/${encodeURIComponent(fname)}`;
-      return this.client.buildUrl(path, query);
+      return this.client.buildUrl(path, q);
     }
 
-    return this.client.buildUrl(`/api/storage/${encodeURIComponent(first)}`, query);
+    return this.client.buildUrl(`/api/storage/${encodeURIComponent(first)}`, q);
   }
 
   /**
@@ -87,35 +70,9 @@ export class FileService extends BaseService {
    */
   async upload(
     bucket: string,
-    fileOrRecordId: any,
-    optionsOrFile?: SendOptions | any,
-    legacyFieldName: string = 'file',
-    legacyOptions: SendOptions = {}
+    file: any,
+    options: SendOptions = {}
   ): Promise<StorageUploadResult> {
-    // Legacy signature support: upload(table, recordId, file, fieldName?, options?)
-    if (typeof fileOrRecordId === 'string' && optionsOrFile !== undefined) {
-      let legacyBody: any;
-      if (typeof FormData !== 'undefined' && optionsOrFile instanceof FormData) {
-        legacyBody = optionsOrFile;
-      } else if (typeof FormData !== 'undefined') {
-        legacyBody = new FormData();
-        legacyBody.append(legacyFieldName, optionsOrFile);
-      } else {
-        legacyBody = optionsOrFile;
-      }
-
-      return this.client.send(
-        `/api/files/${encodeURIComponent(bucket)}/${encodeURIComponent(fileOrRecordId)}`,
-        {
-          method: 'POST',
-          body: legacyBody,
-          ...legacyOptions,
-        }
-      );
-    }
-
-    const file = fileOrRecordId;
-    const options: SendOptions = (optionsOrFile as SendOptions) || {};
     let body: any;
 
     if (typeof FormData !== 'undefined' && file instanceof FormData) {

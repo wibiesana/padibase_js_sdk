@@ -112,11 +112,12 @@ export declare class PadiBase {
         [key: string]: any;
     }>;
     /**
-     * Calls a dynamic custom SQL endpoint configured in PadiBase dashboard (`/api/custom/{*path}`).
+     * Calls a server-side JS function (`/api/fn/{*path}`), or a custom route if the path starts with `/api/`.
      *
      * @example
      * ```ts
      * const stats = await padi.custom('stats/dashboard', { method: 'GET' });
+     * const customRoute = await padi.custom('/api/stats/dashboard', { method: 'GET' });
      * ```
      */
     custom<T = any>(endpointPath: string, options?: SendOptions): Promise<T>;

@@ -10,10 +10,11 @@ export class CollectionService extends BaseService {
         });
     }
     /**
-     * Alias for getList
+     * Returns just the array of all collections/tables.
      */
     async getAll(options = {}) {
-        return this.getList(options);
+        const res = await this.getList(options);
+        return Array.isArray(res) ? res : (res?.items || []);
     }
     /**
      * Get a single collection schema definition by name or ID.

@@ -1,12 +1,15 @@
 import { BaseService } from './BaseService.js';
-import type { SendOptions, CollectionModel } from '../types.js';
+import type { SendOptions, CollectionModel, ListResult } from '../types.js';
+export type CollectionListResult = ListResult<CollectionModel> & {
+    engine?: string;
+};
 export declare class CollectionService extends BaseService {
     /**
      * List all collections/tables in the database.
      */
-    getList(options?: SendOptions): Promise<CollectionModel[]>;
+    getList(options?: SendOptions): Promise<CollectionListResult>;
     /**
-     * Alias for getList
+     * Returns just the array of all collections/tables.
      */
     getAll(options?: SendOptions): Promise<CollectionModel[]>;
     /**

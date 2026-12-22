@@ -9,7 +9,9 @@ export declare class AdminService extends BaseService {
      * Authenticate as an administrator.
      * On success, the admin token is saved into client.authStore.
      */
-    authWithPassword(identity: string, password: string, options?: SendOptions): Promise<AdminAuthResponse>;
+    authWithPassword(identity: string, password: string, options?: SendOptions & {
+        remember?: boolean;
+    }): Promise<AdminAuthResponse>;
     /**
      * List all administrator accounts (Superuser only).
      */

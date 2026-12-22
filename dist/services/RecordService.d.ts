@@ -93,7 +93,9 @@ export declare class RecordService<T = RecordModel> extends BaseService {
      * Authenticates a user by email/username and password.
      * Token & record are automatically saved to client.authStore.
      */
-    authWithPassword(identity: string, password: string, options?: SendOptions): Promise<RecordAuthResponse<T>>;
+    authWithPassword(identity: string, password: string, options?: SendOptions & {
+        remember?: boolean;
+    }): Promise<RecordAuthResponse<T>>;
     /**
      * Registers a new user account.
      */
