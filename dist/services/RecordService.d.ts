@@ -1,5 +1,5 @@
 import { BaseService } from './BaseService.js';
-import type { RecordModel, ListResult, RecordListOptions, RecordFullListOptions, RecordOptions, SendOptions, RecordAuthResponse, RealtimeCallback, CommonQueryParams, BatchDeleteResult } from '../types.js';
+import type { RecordModel, ListResult, RecordListOptions, RecordFullListOptions, RecordOptions, SendOptions, RecordAuthResponse, RealtimeCallback, CommonQueryParams, BatchDeleteResult, AuthMethodsResponse, OtpRequestResponse, TotpStatusResponse, TotpSetupResponse, AuthWithOAuth2Params, AuthWithTotpParams } from '../types.js';
 export declare class RecordService<T = RecordModel> extends BaseService {
     readonly tableName: string;
     private actionWrappers;
@@ -95,6 +95,7 @@ export declare class RecordService<T = RecordModel> extends BaseService {
      */
     authWithPassword(identity: string, password: string, options?: SendOptions & {
         remember?: boolean;
+        mfaId?: string;
     }): Promise<RecordAuthResponse<T>>;
     /**
      * Registers a new user account.
@@ -132,6 +133,54 @@ export declare class RecordService<T = RecordModel> extends BaseService {
      * Changes the password for the current authenticated user in this collection.
      */
     changePassword(oldPassword: string, newPassword: string, passwordConfirm?: string, options?: SendOptions): Promise<any>;
+    /**
+     * Discovers enabled auth methods and public OAuth2 providers for this auth table.
+     */
+    listAuthMethods(options?: SendOptions): Promise<AuthMethodsResponse>;
+    /**
+     * Requests a one-time login code (OTP) via email for this auth table.
+     */
+    requestOtp(email: string, options?: SendOptions): Promise<OtpRequestResponse>;
+    /**
+     * Authenticates using an email OTP code (standalone or as MFA step 2).
+     */
+    authWithOtp(otpId: string, code: string, options?: SendOptions & {
+        remember?: boolean;
+        mfaId?: string;
+    }): Promise<RecordAuthResponse<T>>;
+    /**
+     * Authenticates using an OAuth2 authorization code (supports PKCE & MFA step 2).
+     */
+    authWithOAuth2(params: AuthWithOAuth2Params, options?: SendOptions): Promise<RecordAuthResponse<T>>;
+    /**
+     * Checks Google Authenticator / TOTP enrollment status for the current user.
+     */
+    totpStatus(options?: SendOptions): Promise<TotpStatusResponse>;
+    /**
+     * Starts Google Authenticator / TOTP enrollment and returns secret + otpauthUrl for QR code.
+     */
+    totpSetup(options?: SendOptions): Promise<TotpSetupResponse>;
+    /**
+     * Confirms Google Authenticator / TOTP setup with the first 6-digit code.
+     */
+    totpConfirm(code: string, options?: SendOptions): Promise<{
+        enabled: boolean;
+        message?: string;
+    }>;
+    /**
+     * Disables Google Authenticator / TOTP using a valid TOTP code or account password.
+     */
+    totpDisable(params: {
+        code?: string;
+        password?: string;
+    }, options?: SendOptions): Promise<{
+        enabled: boolean;
+        message?: string;
+    }>;
+    /**
+     * Authenticates with a 6-digit Google Authenticator / TOTP code (standalone or MFA step 2).
+     */
+    authWithTotp(params: AuthWithTotpParams, options?: SendOptions): Promise<RecordAuthResponse<T>>;
     /**
      * Logs out the user and clears client authStore.
      */

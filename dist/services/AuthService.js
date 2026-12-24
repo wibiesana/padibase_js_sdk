@@ -9,7 +9,7 @@ export class AuthService extends BaseService {
      * On success, the token and user record are automatically stored in padi.authStore.
      */
     async login(identity, password, options = {}) {
-        const { remember, ...sendOptions } = options;
+        const { remember, mfaId, ...sendOptions } = options;
         const res = await this.client.send('/api/auth/login', {
             method: 'POST',
             body: {
@@ -18,6 +18,7 @@ export class AuthService extends BaseService {
                 username: identity,
                 password,
                 ...(remember === undefined ? {} : { remember }),
+                ...(mfaId ? { mfaId } : {}),
             },
             ...sendOptions,
         });
@@ -136,6 +137,112 @@ export class AuthService extends BaseService {
             body: { token },
             ...options,
         });
+    }
+    /**
+     * Discover enabled auth methods and public OAuth2 providers (never exposes clientSecret).
+     */
+    async listAuthMethods(options = {}) {
+        return this.client.send('/api/auth/methods', {
+            method: 'GET',
+            ...options,
+        });
+    }
+    /**
+     * Request a one-time login code (OTP) via email.
+     */
+    async requestOtp(email, options = {}) {
+        return this.client.send('/api/auth/request-otp', {
+            method: 'POST',
+            body: { email, identity: email },
+            ...options,
+        });
+    }
+    /**
+     * Authenticate using an email OTP code (standalone or as MFA step 2).
+     */
+    async authWithOtp(otpId, code, options = {}) {
+        const { remember, mfaId, ...sendOptions } = options;
+        const res = await this.client.send('/api/auth/auth-with-otp', {
+            method: 'POST',
+            body: {
+                otpId,
+                code,
+                password: code,
+                ...(remember === undefined ? {} : { remember }),
+                ...(mfaId ? { mfaId } : {}),
+            },
+            ...sendOptions,
+        });
+        if (res && res.token) {
+            this.client.authStore.save(res.token, res.record);
+        }
+        return res;
+    }
+    /**
+     * Authenticate using an OAuth2 authorization code (supports PKCE & MFA step 2).
+     */
+    async authWithOAuth2(params, options = {}) {
+        const res = await this.client.send('/api/auth/auth-with-oauth2', {
+            method: 'POST',
+            body: params,
+            ...options,
+        });
+        if (res && res.token) {
+            this.client.authStore.save(res.token, res.record);
+        }
+        return res;
+    }
+    /**
+     * Check Google Authenticator / TOTP enrollment status for the current user.
+     */
+    async totpStatus(options = {}) {
+        return this.client.send('/api/auth/totp/status', {
+            method: 'GET',
+            ...options,
+        });
+    }
+    /**
+     * Start Google Authenticator / TOTP enrollment and obtain Base32 secret + otpauthUrl for QR code.
+     */
+    async totpSetup(options = {}) {
+        return this.client.send('/api/auth/totp/setup', {
+            method: 'POST',
+            ...options,
+        });
+    }
+    /**
+     * Confirm Google Authenticator / TOTP setup with the first 6-digit code.
+     */
+    async totpConfirm(code, options = {}) {
+        return this.client.send('/api/auth/totp/confirm', {
+            method: 'POST',
+            body: { code },
+            ...options,
+        });
+    }
+    /**
+     * Disable Google Authenticator / TOTP using a valid TOTP code or account password.
+     */
+    async totpDisable(params, options = {}) {
+        return this.client.send('/api/auth/totp/disable', {
+            method: 'POST',
+            body: params,
+            ...options,
+        });
+    }
+    /**
+     * Authenticate with a 6-digit Google Authenticator / TOTP code (standalone or MFA step 2).
+     */
+    async authWithTotp(params, options = {}) {
+        const res = await this.client.send('/api/auth/auth-with-totp', {
+            method: 'POST',
+            body: params,
+            ...options,
+        });
+        if (res && res.token) {
+            this.client.authStore.save(res.token, res.record);
+        }
+        return res;
     }
     /**
      * Log out the current user and clear local auth store.

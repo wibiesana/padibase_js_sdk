@@ -213,7 +213,7 @@ export class RecordService extends BaseService {
      * Token & record are automatically saved to client.authStore.
      */
     async authWithPassword(identity, password, options = {}) {
-        const { remember, ...sendOptions } = options;
+        const { remember, mfaId, ...sendOptions } = options;
         const res = await this.client.send(`/api/${encodeURIComponent(this.tableName)}/login`, {
             method: 'POST',
             body: {
@@ -222,6 +222,7 @@ export class RecordService extends BaseService {
                 username: identity,
                 password,
                 ...(remember === undefined ? {} : { remember }),
+                ...(mfaId ? { mfaId } : {}),
             },
             ...sendOptions,
         });
@@ -340,6 +341,112 @@ export class RecordService extends BaseService {
             },
             ...options,
         });
+    }
+    /**
+     * Discovers enabled auth methods and public OAuth2 providers for this auth table.
+     */
+    async listAuthMethods(options = {}) {
+        return this.client.send(`/api/${encodeURIComponent(this.tableName)}/auth-methods`, {
+            method: 'GET',
+            ...options,
+        });
+    }
+    /**
+     * Requests a one-time login code (OTP) via email for this auth table.
+     */
+    async requestOtp(email, options = {}) {
+        return this.client.send(`/api/${encodeURIComponent(this.tableName)}/request-otp`, {
+            method: 'POST',
+            body: { email, identity: email },
+            ...options,
+        });
+    }
+    /**
+     * Authenticates using an email OTP code (standalone or as MFA step 2).
+     */
+    async authWithOtp(otpId, code, options = {}) {
+        const { remember, mfaId, ...sendOptions } = options;
+        const res = await this.client.send(`/api/${encodeURIComponent(this.tableName)}/auth-with-otp`, {
+            method: 'POST',
+            body: {
+                otpId,
+                code,
+                password: code,
+                ...(remember === undefined ? {} : { remember }),
+                ...(mfaId ? { mfaId } : {}),
+            },
+            ...sendOptions,
+        });
+        if (res && res.token) {
+            this.client.authStore.save(res.token, res.record);
+        }
+        return res;
+    }
+    /**
+     * Authenticates using an OAuth2 authorization code (supports PKCE & MFA step 2).
+     */
+    async authWithOAuth2(params, options = {}) {
+        const res = await this.client.send(`/api/${encodeURIComponent(this.tableName)}/auth-with-oauth2`, {
+            method: 'POST',
+            body: params,
+            ...options,
+        });
+        if (res && res.token) {
+            this.client.authStore.save(res.token, res.record);
+        }
+        return res;
+    }
+    /**
+     * Checks Google Authenticator / TOTP enrollment status for the current user.
+     */
+    async totpStatus(options = {}) {
+        return this.client.send(`/api/${encodeURIComponent(this.tableName)}/totp/status`, {
+            method: 'GET',
+            ...options,
+        });
+    }
+    /**
+     * Starts Google Authenticator / TOTP enrollment and returns secret + otpauthUrl for QR code.
+     */
+    async totpSetup(options = {}) {
+        return this.client.send(`/api/${encodeURIComponent(this.tableName)}/totp/setup`, {
+            method: 'POST',
+            ...options,
+        });
+    }
+    /**
+     * Confirms Google Authenticator / TOTP setup with the first 6-digit code.
+     */
+    async totpConfirm(code, options = {}) {
+        return this.client.send(`/api/${encodeURIComponent(this.tableName)}/totp/confirm`, {
+            method: 'POST',
+            body: { code },
+            ...options,
+        });
+    }
+    /**
+     * Disables Google Authenticator / TOTP using a valid TOTP code or account password.
+     */
+    async totpDisable(params, options = {}) {
+        return this.client.send(`/api/${encodeURIComponent(this.tableName)}/totp/disable`, {
+            method: 'POST',
+            body: params,
+            ...options,
+        });
+    }
+    /**
+     * Authenticates with a 6-digit Google Authenticator / TOTP code (standalone or MFA step 2).
+     */
+    async authWithTotp(params, options = {}) {
+        const res = await this.client.send(`/api/${encodeURIComponent(this.tableName)}/auth-with-totp`, {
+            method: 'POST',
+            body: params,
+            ...options,
+        });
+        if (res && res.token) {
+            this.client.authStore.save(res.token, res.record);
+        }
+        return res;
     }
     /**
      * Logs out the user and clears client authStore.

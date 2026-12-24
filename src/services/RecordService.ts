@@ -11,6 +11,12 @@ import type {
   CommonQueryParams,
   CountResult,
   BatchDeleteResult,
+  AuthMethodsResponse,
+  OtpRequestResponse,
+  TotpStatusResponse,
+  TotpSetupResponse,
+  AuthWithOAuth2Params,
+  AuthWithTotpParams,
 } from '../types.js';
 
 const SEND_OPTION_KEYS = new Set([
@@ -256,9 +262,9 @@ export class RecordService<T = RecordModel> extends BaseService {
   async authWithPassword(
     identity: string,
     password: string,
-    options: SendOptions & { remember?: boolean } = {}
+    options: SendOptions & { remember?: boolean; mfaId?: string } = {}
   ): Promise<RecordAuthResponse<T>> {
-    const { remember, ...sendOptions } = options;
+    const { remember, mfaId, ...sendOptions } = options;
     const res = await this.client.send<RecordAuthResponse<T>>(
       `/api/${encodeURIComponent(this.tableName)}/login`,
       {
@@ -269,6 +275,7 @@ export class RecordService<T = RecordModel> extends BaseService {
           username: identity,
           password,
           ...(remember === undefined ? {} : { remember }),
+          ...(mfaId ? { mfaId } : {}),
         },
         ...sendOptions,
       }
@@ -428,6 +435,164 @@ export class RecordService<T = RecordModel> extends BaseService {
       },
       ...options,
     });
+  }
+
+  /**
+   * Discovers enabled auth methods and public OAuth2 providers for this auth table.
+   */
+  async listAuthMethods(options: SendOptions = {}): Promise<AuthMethodsResponse> {
+    return this.client.send<AuthMethodsResponse>(
+      `/api/${encodeURIComponent(this.tableName)}/auth-methods`,
+      {
+        method: 'GET',
+        ...options,
+      }
+    );
+  }
+
+  /**
+   * Requests a one-time login code (OTP) via email for this auth table.
+   */
+  async requestOtp(email: string, options: SendOptions = {}): Promise<OtpRequestResponse> {
+    return this.client.send<OtpRequestResponse>(
+      `/api/${encodeURIComponent(this.tableName)}/request-otp`,
+      {
+        method: 'POST',
+        body: { email, identity: email },
+        ...options,
+      }
+    );
+  }
+
+  /**
+   * Authenticates using an email OTP code (standalone or as MFA step 2).
+   */
+  async authWithOtp(
+    otpId: string,
+    code: string,
+    options: SendOptions & { remember?: boolean; mfaId?: string } = {}
+  ): Promise<RecordAuthResponse<T>> {
+    const { remember, mfaId, ...sendOptions } = options;
+    const res = await this.client.send<RecordAuthResponse<T>>(
+      `/api/${encodeURIComponent(this.tableName)}/auth-with-otp`,
+      {
+        method: 'POST',
+        body: {
+          otpId,
+          code,
+          password: code,
+          ...(remember === undefined ? {} : { remember }),
+          ...(mfaId ? { mfaId } : {}),
+        },
+        ...sendOptions,
+      }
+    );
+
+    if (res && res.token) {
+      this.client.authStore.save(res.token, res.record);
+    }
+
+    return res;
+  }
+
+  /**
+   * Authenticates using an OAuth2 authorization code (supports PKCE & MFA step 2).
+   */
+  async authWithOAuth2(
+    params: AuthWithOAuth2Params,
+    options: SendOptions = {}
+  ): Promise<RecordAuthResponse<T>> {
+    const res = await this.client.send<RecordAuthResponse<T>>(
+      `/api/${encodeURIComponent(this.tableName)}/auth-with-oauth2`,
+      {
+        method: 'POST',
+        body: params,
+        ...options,
+      }
+    );
+
+    if (res && res.token) {
+      this.client.authStore.save(res.token, res.record);
+    }
+
+    return res;
+  }
+
+  /**
+   * Checks Google Authenticator / TOTP enrollment status for the current user.
+   */
+  async totpStatus(options: SendOptions = {}): Promise<TotpStatusResponse> {
+    return this.client.send<TotpStatusResponse>(
+      `/api/${encodeURIComponent(this.tableName)}/totp/status`,
+      {
+        method: 'GET',
+        ...options,
+      }
+    );
+  }
+
+  /**
+   * Starts Google Authenticator / TOTP enrollment and returns secret + otpauthUrl for QR code.
+   */
+  async totpSetup(options: SendOptions = {}): Promise<TotpSetupResponse> {
+    return this.client.send<TotpSetupResponse>(
+      `/api/${encodeURIComponent(this.tableName)}/totp/setup`,
+      {
+        method: 'POST',
+        ...options,
+      }
+    );
+  }
+
+  /**
+   * Confirms Google Authenticator / TOTP setup with the first 6-digit code.
+   */
+  async totpConfirm(
+    code: string,
+    options: SendOptions = {}
+  ): Promise<{ enabled: boolean; message?: string }> {
+    return this.client.send(`/api/${encodeURIComponent(this.tableName)}/totp/confirm`, {
+      method: 'POST',
+      body: { code },
+      ...options,
+    });
+  }
+
+  /**
+   * Disables Google Authenticator / TOTP using a valid TOTP code or account password.
+   */
+  async totpDisable(
+    params: { code?: string; password?: string },
+    options: SendOptions = {}
+  ): Promise<{ enabled: boolean; message?: string }> {
+    return this.client.send(`/api/${encodeURIComponent(this.tableName)}/totp/disable`, {
+      method: 'POST',
+      body: params,
+      ...options,
+    });
+  }
+
+  /**
+   * Authenticates with a 6-digit Google Authenticator / TOTP code (standalone or MFA step 2).
+   */
+  async authWithTotp(
+    params: AuthWithTotpParams,
+    options: SendOptions = {}
+  ): Promise<RecordAuthResponse<T>> {
+    const res = await this.client.send<RecordAuthResponse<T>>(
+      `/api/${encodeURIComponent(this.tableName)}/auth-with-totp`,
+      {
+        method: 'POST',
+        body: params,
+        ...options,
+      }
+    );
+
+    if (res && res.token) {
+      this.client.authStore.save(res.token, res.record);
+    }
+
+    return res;
   }
 
   /**

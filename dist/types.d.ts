@@ -45,9 +45,82 @@ export interface RecordFullListOptions extends SendOptions, CommonQueryParams {
 }
 export interface RecordOptions extends SendOptions, CommonQueryParams {
 }
+export interface OAuth2ProviderPublicInfo {
+    name: string;
+    displayName: string;
+    clientId: string;
+    authUrl: string;
+    scopes: string;
+    pkce: boolean;
+}
+export interface AuthMethodsResponse {
+    password: {
+        enabled: boolean;
+        identityFields: string[];
+    };
+    otp: {
+        enabled: boolean;
+        duration: number;
+        length: number;
+    };
+    totp: {
+        enabled: boolean;
+        issuer: string;
+    };
+    oauth2: {
+        enabled: boolean;
+        providers: OAuth2ProviderPublicInfo[];
+    };
+    mfa: {
+        enabled: boolean;
+        duration: number;
+    };
+}
+export interface OtpRequestResponse {
+    otpId: string;
+    expiresIn: number;
+    message?: string;
+    otpCode?: string;
+}
+export interface TotpStatusResponse {
+    available: boolean;
+    enabled: boolean;
+}
+export interface TotpSetupResponse {
+    secret: string;
+    otpauthUrl: string;
+    issuer: string;
+    account: string;
+}
+export interface OAuth2AuthMeta {
+    id: string;
+    provider: string;
+    email: string;
+    name: string;
+    avatarUrl: string;
+    isNew: boolean;
+    rawUser?: Record<string, any>;
+}
+export interface AuthWithOAuth2Params {
+    provider: string;
+    code: string;
+    redirectUrl: string;
+    codeVerifier?: string;
+    createData?: Record<string, any>;
+    remember?: boolean;
+    mfaId?: string;
+}
+export interface AuthWithTotpParams {
+    code: string;
+    identity?: string;
+    email?: string;
+    mfaId?: string;
+    remember?: boolean;
+}
 export interface RecordAuthResponse<T = RecordModel> {
     token: string;
     record: T;
+    meta?: OAuth2AuthMeta;
 }
 export interface RealtimeMessage<T = RecordModel> {
     action: 'create' | 'update' | 'delete' | string;
