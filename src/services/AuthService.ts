@@ -220,7 +220,6 @@ export class AuthService extends BaseService {
       method: 'POST',
       body: {
         otpId,
-        code,
         password: code,
         ...(remember === undefined ? {} : { remember }),
         ...(mfaId ? { mfaId } : {}),

@@ -54,6 +54,7 @@ export interface OAuth2ProviderPublicInfo {
     pkce: boolean;
 }
 export interface AuthMethodsResponse {
+    allowRegister?: boolean;
     password: {
         enabled: boolean;
         identityFields: string[];

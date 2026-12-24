@@ -278,6 +278,26 @@ export class PadiBase {
                     `Failed request with status ${response.status}`,
             });
         }
+        if (responseData &&
+            typeof responseData === 'object' &&
+            !Array.isArray(responseData) &&
+            'item' in responseData &&
+            (responseData.success === true || responseData.status === 'success')) {
+            const meta = responseData.meta;
+            if (Array.isArray(responseData.item) &&
+                meta &&
+                typeof meta === 'object' &&
+                meta.current_page !== undefined) {
+                return {
+                    page: meta.current_page,
+                    perPage: meta.per_page,
+                    totalItems: meta.total,
+                    totalPages: meta.last_page,
+                    items: responseData.item,
+                };
+            }
+            return responseData.item;
+        }
         return responseData;
     }
 }
