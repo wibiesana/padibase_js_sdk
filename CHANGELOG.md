@@ -8,7 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-- _No unreleased changes yet._
+### Added
+- **Auth Method Types (`src/types.ts`)**:
+  - Added optional `skipForOAuth2?: boolean` to `AuthMethodsResponse.mfa`.
+  - Added optional `requireEmailVerification?: boolean` to `AuthMethodsResponse`.
 
 ---
 
