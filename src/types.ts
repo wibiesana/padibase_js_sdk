@@ -63,6 +63,7 @@ export interface OAuth2ProviderPublicInfo {
 
 export interface AuthMethodsResponse {
   allowRegister?: boolean;
+  requireEmailVerification?: boolean;
   password: {
     enabled: boolean;
     identityFields: string[];
