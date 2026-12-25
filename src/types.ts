@@ -83,6 +83,7 @@ export interface AuthMethodsResponse {
   mfa: {
     enabled: boolean;
     duration: number;
+    skipForOAuth2?: boolean;
   };
 }
 
