@@ -8,10 +8,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+---
+
+## [0.1.5] - 2026-12-27
+
 ### Added
+- **Global Request/Response Interceptors (`src/PadiBase.ts`, `src/types.ts`)**:
+  - Added `beforeRequest`, `afterResponse`, and `onError` hooks (sync or async) to `PadiBaseConfig` and `PadiBase` for dynamic header injection (e.g. `X-Terminal-Id`, `X-Port-Id`), dev logging, response transformation, and centralized error handling.
+  - Exported `PadiRequestContext`, `PadiResponseContext`, `PadiErrorContext`, `BeforeRequestHook`, `AfterResponseHook`, and `OnErrorHook` types.
+- **Envelope Unwrap Control & Metadata Properties (`src/PadiBase.ts`, `src/types.ts`)**:
+  - Added `unwrap` option on `PadiBaseConfig` (default `true`) and per-request override via `SendOptions.unwrap` (`false` returns raw `{ success, item, meta, debug }` envelopes).
+  - Added `padi.lastMeta` and `padi.lastDebug` properties to inspect pagination metadata and dev-mode debug payloads from the latest `RESPONSE_FORMAT=full` response.
 - **Auth Method Types (`src/types.ts`)**:
   - Added optional `skipForOAuth2?: boolean` to `AuthMethodsResponse.mfa`.
   - Added optional `requireEmailVerification?: boolean` to `AuthMethodsResponse`.
+
+### Fixed
+- **Auth Token Persistence with `unwrap: false` (`src/services/AuthService.ts`)**: Updated `login`, `register`, `refresh`, `authWithOtp`, `authWithOAuth2`, and `authWithTotp` to read `res.item` when saving tokens/records to `authStore` if envelope unwrapping is disabled.
 
 ---
 
