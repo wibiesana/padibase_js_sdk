@@ -44,6 +44,14 @@ export class PadiBase {
     baseUrl;
     authStore;
     customFetch;
+    unwrap;
+    beforeRequest;
+    afterResponse;
+    onError;
+    /** Pagination/metadata from the most recent JSON envelope response (`RESPONSE_FORMAT=full`). */
+    lastMeta;
+    /** Debug payload from the most recent JSON envelope response (in `development` mode). */
+    lastDebug;
     storage;
     files;
     realtime;
@@ -58,6 +66,10 @@ export class PadiBase {
         this.baseUrl = baseUrl.replace(/\/+$/, '');
         this.authStore = config.authStore || new LocalAuthStore();
         this.customFetch = config.customFetch;
+        this.unwrap = config.unwrap ?? true;
+        this.beforeRequest = config.beforeRequest;
+        this.afterResponse = config.afterResponse;
+        this.onError = config.onError;
         this.storage = new FileService(this);
         this.files = this.storage;
         this.realtime = new RealtimeService(this);
@@ -209,7 +221,8 @@ export class PadiBase {
     async send(path, options = {}) {
         const method = (options.method || 'GET').toUpperCase();
         const query = options.query || options.params;
-        const url = this.buildUrl(path, query);
+        let url = this.buildUrl(path, query);
+        let finalMethod = method;
         const headers = {
             Accept: 'application/json, text/plain, */*',
             ...(options.headers || {}),
@@ -218,7 +231,27 @@ export class PadiBase {
         if (this.authStore && this.authStore.token && !headers['Authorization'] && !headers['authorization']) {
             headers['Authorization'] = `Bearer ${this.authStore.token}`;
         }
-        let body = options.body;
+        let requestOptions = options;
+        if (this.beforeRequest) {
+            const hookResult = await this.beforeRequest({
+                path,
+                url,
+                method: finalMethod,
+                headers,
+                options: requestOptions,
+            });
+            if (hookResult && typeof hookResult === 'object') {
+                if (hookResult.url)
+                    url = hookResult.url;
+                if (hookResult.method)
+                    finalMethod = hookResult.method.toUpperCase();
+                if (hookResult.headers)
+                    Object.assign(headers, hookResult.headers);
+                if (hookResult.options)
+                    requestOptions = hookResult.options;
+            }
+        }
+        let body = requestOptions.body;
         // Auto-serialize JSON body unless it's FormData, Blob, ArrayBuffer or URLSearchParams
         const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
         const isBlob = typeof Blob !== 'undefined' && body instanceof Blob;
@@ -232,18 +265,18 @@ export class PadiBase {
                 body = JSON.stringify(body);
             }
         }
-        const fetchFunc = options.fetch || this.customFetch || fetch;
+        const fetchFunc = requestOptions.fetch || this.customFetch || fetch;
         let response;
         try {
             response = await fetchFunc(url, {
-                method,
+                method: finalMethod,
                 headers,
                 body,
-                signal: options.signal,
+                signal: requestOptions.signal,
             });
         }
         catch (err) {
-            throw new ClientResponseError({
+            const clientErr = new ClientResponseError({
                 url,
                 status: 0,
                 data: {},
@@ -251,8 +284,27 @@ export class PadiBase {
                 originalError: err,
                 message: err?.message || 'Network request failed',
             });
+            if (this.onError) {
+                await this.onError({ path, url, method: finalMethod, error: clientErr });
+            }
+            throw clientErr;
         }
         if (response.status === 204) {
+            this.lastMeta = undefined;
+            this.lastDebug = undefined;
+            if (this.afterResponse) {
+                const modified = await this.afterResponse({
+                    path,
+                    url,
+                    method: finalMethod,
+                    status: response.status,
+                    headers: response.headers,
+                    raw: null,
+                    data: null,
+                });
+                if (modified !== undefined)
+                    return modified;
+            }
             return null;
         }
         const contentType = response.headers.get('content-type') || '';
@@ -268,37 +320,64 @@ export class PadiBase {
         catch (parseErr) {
             responseData = null;
         }
+        const isObj = Boolean(responseData && typeof responseData === 'object' && !Array.isArray(responseData));
+        const envelopeMeta = isObj ? responseData.meta : undefined;
+        const envelopeDebug = isObj ? responseData.debug : undefined;
+        this.lastMeta = envelopeMeta;
+        this.lastDebug = envelopeDebug;
         if (!response.ok) {
-            throw new ClientResponseError({
+            const clientErr = new ClientResponseError({
                 url,
                 status: response.status,
                 response: responseData,
                 data: responseData,
-                message: (responseData && typeof responseData === 'object' && responseData.message) ||
+                message: (isObj && responseData.message) ||
                     `Failed request with status ${response.status}`,
             });
+            if (this.onError) {
+                await this.onError({ path, url, method: finalMethod, error: clientErr });
+            }
+            throw clientErr;
         }
-        if (responseData &&
-            typeof responseData === 'object' &&
-            !Array.isArray(responseData) &&
+        const shouldUnwrap = requestOptions.unwrap ?? this.unwrap;
+        let finalData = responseData;
+        if (shouldUnwrap &&
+            isObj &&
             'item' in responseData &&
             (responseData.success === true || responseData.status === 'success')) {
-            const meta = responseData.meta;
             if (Array.isArray(responseData.item) &&
-                meta &&
-                typeof meta === 'object' &&
-                meta.current_page !== undefined) {
-                return {
-                    page: meta.current_page,
-                    perPage: meta.per_page,
-                    totalItems: meta.total,
-                    totalPages: meta.last_page,
+                envelopeMeta &&
+                typeof envelopeMeta === 'object' &&
+                envelopeMeta.current_page !== undefined) {
+                finalData = {
+                    page: envelopeMeta.current_page,
+                    perPage: envelopeMeta.per_page,
+                    totalItems: envelopeMeta.total,
+                    totalPages: envelopeMeta.last_page,
                     items: responseData.item,
                 };
             }
-            return responseData.item;
+            else {
+                finalData = responseData.item;
+            }
         }
-        return responseData;
+        if (this.afterResponse) {
+            const modified = await this.afterResponse({
+                path,
+                url,
+                method: finalMethod,
+                status: response.status,
+                headers: response.headers,
+                raw: responseData,
+                data: finalData,
+                meta: envelopeMeta,
+                debug: envelopeDebug,
+            });
+            if (modified !== undefined) {
+                return modified;
+            }
+        }
+        return finalData;
     }
 }
 //# sourceMappingURL=PadiBase.js.map

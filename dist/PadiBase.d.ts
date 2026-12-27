@@ -7,11 +7,23 @@ import { AdminService } from './services/AdminService.js';
 import { CollectionService } from './services/CollectionService.js';
 import { CronService } from './services/CronService.js';
 import { FunctionService } from './services/FunctionService.js';
-import type { SendOptions, RecordModel, TransactionOperation, TransactionResult } from './types.js';
+import type { SendOptions, RecordModel, TransactionOperation, TransactionResult, BeforeRequestHook, AfterResponseHook, OnErrorHook } from './types.js';
 export interface PadiBaseConfig {
     authStore?: BaseAuthStore;
     autoRealtime?: boolean;
     customFetch?: typeof fetch;
+    /**
+     * Automatically unwrap `RESPONSE_FORMAT=full` envelopes (`{ success, item, meta, debug }`).
+     * Defaults to `true` for convenience & backwards compatibility.
+     * Set `false` to receive raw envelopes, or inspect `padi.lastMeta` / `padi.lastDebug`.
+     */
+    unwrap?: boolean;
+    /** Global hook executed before every HTTP request (sync or async). */
+    beforeRequest?: BeforeRequestHook;
+    /** Global hook executed after every successful HTTP response (sync or async). */
+    afterResponse?: AfterResponseHook;
+    /** Global hook executed when a request fails before throwing `ClientResponseError` (sync or async). */
+    onError?: OnErrorHook;
 }
 /**
  * PadiBase Client - High-performance BaaS SDK
@@ -48,6 +60,14 @@ export declare class PadiBase {
     baseUrl: string;
     authStore: BaseAuthStore;
     customFetch?: typeof fetch;
+    unwrap: boolean;
+    beforeRequest?: BeforeRequestHook;
+    afterResponse?: AfterResponseHook;
+    onError?: OnErrorHook;
+    /** Pagination/metadata from the most recent JSON envelope response (`RESPONSE_FORMAT=full`). */
+    lastMeta?: any;
+    /** Debug payload from the most recent JSON envelope response (in `development` mode). */
+    lastDebug?: any;
     readonly storage: FileService;
     readonly files: FileService;
     readonly realtime: RealtimeService;

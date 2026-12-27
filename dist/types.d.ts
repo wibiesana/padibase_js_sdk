@@ -22,7 +22,36 @@ export interface SendOptions {
     body?: any;
     signal?: AbortSignal;
     fetch?: typeof fetch;
+    /** Override global `unwrap` setting for this request (`true` unwraps `RESPONSE_FORMAT=full` envelope). */
+    unwrap?: boolean;
 }
+export interface PadiRequestContext {
+    path: string;
+    url: string;
+    method: string;
+    headers: Record<string, string>;
+    options: SendOptions;
+}
+export interface PadiResponseContext {
+    path: string;
+    url: string;
+    method: string;
+    status: number;
+    headers: Headers;
+    raw: any;
+    data: any;
+    meta?: any;
+    debug?: any;
+}
+export interface PadiErrorContext {
+    path: string;
+    url: string;
+    method: string;
+    error: any;
+}
+export type BeforeRequestHook = (ctx: PadiRequestContext) => void | Partial<PadiRequestContext> | Promise<void | Partial<PadiRequestContext>>;
+export type AfterResponseHook = (ctx: PadiResponseContext) => any | Promise<any>;
+export type OnErrorHook = (ctx: PadiErrorContext) => void | Promise<void>;
 export interface CommonQueryParams {
     filter?: string;
     sort?: string;
@@ -55,6 +84,7 @@ export interface OAuth2ProviderPublicInfo {
 }
 export interface AuthMethodsResponse {
     allowRegister?: boolean;
+    requireEmailVerification?: boolean;
     password: {
         enabled: boolean;
         identityFields: string[];
@@ -75,6 +105,7 @@ export interface AuthMethodsResponse {
     mfa: {
         enabled: boolean;
         duration: number;
+        skipForOAuth2?: boolean;
     };
 }
 export interface OtpRequestResponse {
