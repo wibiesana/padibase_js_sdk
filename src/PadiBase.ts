@@ -15,12 +15,27 @@ import type {
   RecordModel,
   TransactionOperation,
   TransactionResult,
+  BeforeRequestHook,
+  AfterResponseHook,
+  OnErrorHook,
 } from './types.js';
 
 export interface PadiBaseConfig {
   authStore?: BaseAuthStore;
   autoRealtime?: boolean;
   customFetch?: typeof fetch;
+  /**
+   * Automatically unwrap `RESPONSE_FORMAT=full` envelopes (`{ success, item, meta, debug }`).
+   * Defaults to `true` for convenience & backwards compatibility.
+   * Set `false` to receive raw envelopes, or inspect `padi.lastMeta` / `padi.lastDebug`.
+   */
+  unwrap?: boolean;
+  /** Global hook executed before every HTTP request (sync or async). */
+  beforeRequest?: BeforeRequestHook;
+  /** Global hook executed after every successful HTTP response (sync or async). */
+  afterResponse?: AfterResponseHook;
+  /** Global hook executed when a request fails before throwing `ClientResponseError` (sync or async). */
+  onError?: OnErrorHook;
 }
 
 /**
@@ -58,6 +73,14 @@ export class PadiBase {
   baseUrl: string;
   authStore: BaseAuthStore;
   customFetch?: typeof fetch;
+  unwrap: boolean;
+  beforeRequest?: BeforeRequestHook;
+  afterResponse?: AfterResponseHook;
+  onError?: OnErrorHook;
+  /** Pagination/metadata from the most recent JSON envelope response (`RESPONSE_FORMAT=full`). */
+  lastMeta?: any;
+  /** Debug payload from the most recent JSON envelope response (in `development` mode). */
+  lastDebug?: any;
 
   readonly storage: FileService;
   readonly files: FileService;
@@ -75,6 +98,10 @@ export class PadiBase {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
     this.authStore = config.authStore || new LocalAuthStore();
     this.customFetch = config.customFetch;
+    this.unwrap = config.unwrap ?? true;
+    this.beforeRequest = config.beforeRequest;
+    this.afterResponse = config.afterResponse;
+    this.onError = config.onError;
 
     this.storage = new FileService(this);
     this.files = this.storage;
@@ -255,7 +282,8 @@ export class PadiBase {
   async send<T = any>(path: string, options: SendOptions = {}): Promise<T> {
     const method = (options.method || 'GET').toUpperCase();
     const query = options.query || options.params;
-    const url = this.buildUrl(path, query);
+    let url = this.buildUrl(path, query);
+    let finalMethod = method;
 
     const headers: Record<string, string> = {
       Accept: 'application/json, text/plain, */*',
@@ -267,7 +295,24 @@ export class PadiBase {
       headers['Authorization'] = `Bearer ${this.authStore.token}`;
     }
 
-    let body = options.body;
+    let requestOptions: SendOptions = options;
+    if (this.beforeRequest) {
+      const hookResult = await this.beforeRequest({
+        path,
+        url,
+        method: finalMethod,
+        headers,
+        options: requestOptions,
+      });
+      if (hookResult && typeof hookResult === 'object') {
+        if (hookResult.url) url = hookResult.url;
+        if (hookResult.method) finalMethod = hookResult.method.toUpperCase();
+        if (hookResult.headers) Object.assign(headers, hookResult.headers);
+        if (hookResult.options) requestOptions = hookResult.options;
+      }
+    }
+
+    let body = requestOptions.body;
 
     // Auto-serialize JSON body unless it's FormData, Blob, ArrayBuffer or URLSearchParams
     const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
@@ -284,18 +329,18 @@ export class PadiBase {
       }
     }
 
-    const fetchFunc = options.fetch || this.customFetch || fetch;
+    const fetchFunc = requestOptions.fetch || this.customFetch || fetch;
 
     let response: Response;
     try {
       response = await fetchFunc(url, {
-        method,
+        method: finalMethod,
         headers,
         body,
-        signal: options.signal,
+        signal: requestOptions.signal,
       });
     } catch (err: any) {
-      throw new ClientResponseError({
+      const clientErr = new ClientResponseError({
         url,
         status: 0,
         data: {},
@@ -303,9 +348,27 @@ export class PadiBase {
         originalError: err,
         message: err?.message || 'Network request failed',
       });
+      if (this.onError) {
+        await this.onError({ path, url, method: finalMethod, error: clientErr });
+      }
+      throw clientErr;
     }
 
     if (response.status === 204) {
+      this.lastMeta = undefined;
+      this.lastDebug = undefined;
+      if (this.afterResponse) {
+        const modified = await this.afterResponse({
+          path,
+          url,
+          method: finalMethod,
+          status: response.status,
+          headers: response.headers,
+          raw: null,
+          data: null,
+        });
+        if (modified !== undefined) return modified as T;
+      }
       return null as any;
     }
 
@@ -322,43 +385,71 @@ export class PadiBase {
       responseData = null;
     }
 
+    const isObj = Boolean(responseData && typeof responseData === 'object' && !Array.isArray(responseData));
+    const envelopeMeta = isObj ? responseData.meta : undefined;
+    const envelopeDebug = isObj ? responseData.debug : undefined;
+    this.lastMeta = envelopeMeta;
+    this.lastDebug = envelopeDebug;
+
     if (!response.ok) {
-      throw new ClientResponseError({
+      const clientErr = new ClientResponseError({
         url,
         status: response.status,
         response: responseData,
         data: responseData,
         message:
-          (responseData && typeof responseData === 'object' && responseData.message) ||
+          (isObj && responseData.message) ||
           `Failed request with status ${response.status}`,
       });
+      if (this.onError) {
+        await this.onError({ path, url, method: finalMethod, error: clientErr });
+      }
+      throw clientErr;
     }
 
+    const shouldUnwrap = requestOptions.unwrap ?? this.unwrap;
+    let finalData: any = responseData;
     if (
-      responseData &&
-      typeof responseData === 'object' &&
-      !Array.isArray(responseData) &&
+      shouldUnwrap &&
+      isObj &&
       'item' in responseData &&
       (responseData.success === true || responseData.status === 'success')
     ) {
-      const meta = responseData.meta;
       if (
         Array.isArray(responseData.item) &&
-        meta &&
-        typeof meta === 'object' &&
-        meta.current_page !== undefined
+        envelopeMeta &&
+        typeof envelopeMeta === 'object' &&
+        envelopeMeta.current_page !== undefined
       ) {
-        return {
-          page: meta.current_page,
-          perPage: meta.per_page,
-          totalItems: meta.total,
-          totalPages: meta.last_page,
+        finalData = {
+          page: envelopeMeta.current_page,
+          perPage: envelopeMeta.per_page,
+          totalItems: envelopeMeta.total,
+          totalPages: envelopeMeta.last_page,
           items: responseData.item,
-        } as T;
+        };
+      } else {
+        finalData = responseData.item;
       }
-      return responseData.item as T;
     }
 
-    return responseData as T;
+    if (this.afterResponse) {
+      const modified = await this.afterResponse({
+        path,
+        url,
+        method: finalMethod,
+        status: response.status,
+        headers: response.headers,
+        raw: responseData,
+        data: finalData,
+        meta: envelopeMeta,
+        debug: envelopeDebug,
+      });
+      if (modified !== undefined) {
+        return modified as T;
+      }
+    }
+
+    return finalData as T;
   }
 }

@@ -39,8 +39,9 @@ export class AuthService extends BaseService {
       ...sendOptions,
     });
 
-    if (res && res.token) {
-      this.client.authStore.save(res.token, res.record);
+    const authPayload = (res as any)?.token ? res : (res as any)?.item;
+    if (authPayload && authPayload.token) {
+      this.client.authStore.save(authPayload.token, authPayload.record);
     }
 
     return res;
@@ -59,8 +60,9 @@ export class AuthService extends BaseService {
       ...options,
     });
 
-    if (res && res.token && res.record) {
-      this.client.authStore.save(res.token, res.record);
+    const authPayload = res?.token ? res : res?.item;
+    if (authPayload && authPayload.token && authPayload.record) {
+      this.client.authStore.save(authPayload.token, authPayload.record);
     }
 
     return res;
@@ -105,8 +107,9 @@ export class AuthService extends BaseService {
       ...options,
     });
 
-    if (res && res.token) {
-      this.client.authStore.save(res.token, res.record);
+    const authPayload = (res as any)?.token ? res : (res as any)?.item;
+    if (authPayload && authPayload.token) {
+      this.client.authStore.save(authPayload.token, authPayload.record);
     }
 
     return res;
@@ -227,8 +230,9 @@ export class AuthService extends BaseService {
       ...sendOptions,
     });
 
-    if (res && res.token) {
-      this.client.authStore.save(res.token, res.record);
+    const authPayload = (res as any)?.token ? res : (res as any)?.item;
+    if (authPayload && authPayload.token) {
+      this.client.authStore.save(authPayload.token, authPayload.record);
     }
 
     return res;
@@ -247,8 +251,9 @@ export class AuthService extends BaseService {
       ...options,
     });
 
-    if (res && res.token) {
-      this.client.authStore.save(res.token, res.record);
+    const authPayload = (res as any)?.token ? res : (res as any)?.item;
+    if (authPayload && authPayload.token) {
+      this.client.authStore.save(authPayload.token, authPayload.record);
     }
 
     return res;
@@ -315,8 +320,9 @@ export class AuthService extends BaseService {
       ...options,
     });
 
-    if (res && res.token) {
-      this.client.authStore.save(res.token, res.record);
+    const authPayload = (res as any)?.token ? res : (res as any)?.item;
+    if (authPayload && authPayload.token) {
+      this.client.authStore.save(authPayload.token, authPayload.record);
     }
 
     return res;
