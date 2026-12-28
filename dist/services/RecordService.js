@@ -213,7 +213,7 @@ export class RecordService extends BaseService {
      * Token & record are automatically saved to client.authStore.
      */
     async authWithPassword(identity, password, options = {}) {
-        const { remember, mfaId, ...sendOptions } = options;
+        const { remember, mfaId, deviceType, ...sendOptions } = options;
         const res = await this.client.send(`/api/${encodeURIComponent(this.tableName)}/login`, {
             method: 'POST',
             body: {
@@ -223,6 +223,7 @@ export class RecordService extends BaseService {
                 password,
                 ...(remember === undefined ? {} : { remember }),
                 ...(mfaId ? { mfaId } : {}),
+                ...(deviceType ? { deviceType } : {}),
             },
             ...sendOptions,
         });
@@ -365,7 +366,7 @@ export class RecordService extends BaseService {
      * Authenticates using an email OTP code (standalone or as MFA step 2).
      */
     async authWithOtp(otpId, code, options = {}) {
-        const { remember, mfaId, ...sendOptions } = options;
+        const { remember, mfaId, deviceType, ...sendOptions } = options;
         const res = await this.client.send(`/api/${encodeURIComponent(this.tableName)}/auth-with-otp`, {
             method: 'POST',
             body: {
@@ -373,6 +374,7 @@ export class RecordService extends BaseService {
                 password: code,
                 ...(remember === undefined ? {} : { remember }),
                 ...(mfaId ? { mfaId } : {}),
+                ...(deviceType ? { deviceType } : {}),
             },
             ...sendOptions,
         });

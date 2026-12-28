@@ -85,6 +85,7 @@ export interface OAuth2ProviderPublicInfo {
 export interface AuthMethodsResponse {
     allowRegister?: boolean;
     requireEmailVerification?: boolean;
+    sessionMode?: 'multi' | 'single' | 'single_per_device';
     password: {
         enabled: boolean;
         identityFields: string[];
@@ -141,6 +142,7 @@ export interface AuthWithOAuth2Params {
     createData?: Record<string, any>;
     remember?: boolean;
     mfaId?: string;
+    deviceType?: string;
 }
 export interface AuthWithTotpParams {
     code: string;
@@ -148,6 +150,7 @@ export interface AuthWithTotpParams {
     email?: string;
     mfaId?: string;
     remember?: boolean;
+    deviceType?: string;
 }
 export interface RecordAuthResponse<T = RecordModel> {
     token: string;

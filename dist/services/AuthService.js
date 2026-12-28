@@ -9,7 +9,7 @@ export class AuthService extends BaseService {
      * On success, the token and user record are automatically stored in padi.authStore.
      */
     async login(identity, password, options = {}) {
-        const { remember, mfaId, ...sendOptions } = options;
+        const { remember, mfaId, deviceType, ...sendOptions } = options;
         const res = await this.client.send('/api/auth/login', {
             method: 'POST',
             body: {
@@ -19,6 +19,7 @@ export class AuthService extends BaseService {
                 password,
                 ...(remember === undefined ? {} : { remember }),
                 ...(mfaId ? { mfaId } : {}),
+                ...(deviceType ? { deviceType } : {}),
             },
             ...sendOptions,
         });
@@ -164,7 +165,7 @@ export class AuthService extends BaseService {
      * Authenticate using an email OTP code (standalone or as MFA step 2).
      */
     async authWithOtp(otpId, code, options = {}) {
-        const { remember, mfaId, ...sendOptions } = options;
+        const { remember, mfaId, deviceType, ...sendOptions } = options;
         const res = await this.client.send('/api/auth/auth-with-otp', {
             method: 'POST',
             body: {
@@ -172,6 +173,7 @@ export class AuthService extends BaseService {
                 password: code,
                 ...(remember === undefined ? {} : { remember }),
                 ...(mfaId ? { mfaId } : {}),
+                ...(deviceType ? { deviceType } : {}),
             },
             ...sendOptions,
         });

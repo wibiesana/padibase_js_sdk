@@ -96,6 +96,7 @@ export declare class RecordService<T = RecordModel> extends BaseService {
     authWithPassword(identity: string, password: string, options?: SendOptions & {
         remember?: boolean;
         mfaId?: string;
+        deviceType?: string;
     }): Promise<RecordAuthResponse<T>>;
     /**
      * Registers a new user account.
@@ -147,6 +148,7 @@ export declare class RecordService<T = RecordModel> extends BaseService {
     authWithOtp(otpId: string, code: string, options?: SendOptions & {
         remember?: boolean;
         mfaId?: string;
+        deviceType?: string;
     }): Promise<RecordAuthResponse<T>>;
     /**
      * Authenticates using an OAuth2 authorization code (supports PKCE & MFA step 2).
