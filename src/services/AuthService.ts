@@ -23,9 +23,9 @@ export class AuthService extends BaseService {
   async login<T = RecordModel>(
     identity: string,
     password: string,
-    options: SendOptions & { remember?: boolean; mfaId?: string } = {}
+    options: SendOptions & { remember?: boolean; mfaId?: string; deviceType?: string } = {}
   ): Promise<RecordAuthResponse<T>> {
-    const { remember, mfaId, ...sendOptions } = options;
+    const { remember, mfaId, deviceType, ...sendOptions } = options;
     const res = await this.client.send<RecordAuthResponse<T>>('/api/auth/login', {
       method: 'POST',
       body: {
@@ -35,6 +35,7 @@ export class AuthService extends BaseService {
         password,
         ...(remember === undefined ? {} : { remember }),
         ...(mfaId ? { mfaId } : {}),
+        ...(deviceType ? { deviceType } : {}),
       },
       ...sendOptions,
     });
@@ -216,9 +217,9 @@ export class AuthService extends BaseService {
   async authWithOtp<T = RecordModel>(
     otpId: string,
     code: string,
-    options: SendOptions & { remember?: boolean; mfaId?: string } = {}
+    options: SendOptions & { remember?: boolean; mfaId?: string; deviceType?: string } = {}
   ): Promise<RecordAuthResponse<T>> {
-    const { remember, mfaId, ...sendOptions } = options;
+    const { remember, mfaId, deviceType, ...sendOptions } = options;
     const res = await this.client.send<RecordAuthResponse<T>>('/api/auth/auth-with-otp', {
       method: 'POST',
       body: {
@@ -226,6 +227,7 @@ export class AuthService extends BaseService {
         password: code,
         ...(remember === undefined ? {} : { remember }),
         ...(mfaId ? { mfaId } : {}),
+        ...(deviceType ? { deviceType } : {}),
       },
       ...sendOptions,
     });

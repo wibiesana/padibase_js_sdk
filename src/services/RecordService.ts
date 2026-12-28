@@ -262,9 +262,9 @@ export class RecordService<T = RecordModel> extends BaseService {
   async authWithPassword(
     identity: string,
     password: string,
-    options: SendOptions & { remember?: boolean; mfaId?: string } = {}
+    options: SendOptions & { remember?: boolean; mfaId?: string; deviceType?: string } = {}
   ): Promise<RecordAuthResponse<T>> {
-    const { remember, mfaId, ...sendOptions } = options;
+    const { remember, mfaId, deviceType, ...sendOptions } = options;
     const res = await this.client.send<RecordAuthResponse<T>>(
       `/api/${encodeURIComponent(this.tableName)}/login`,
       {
@@ -276,6 +276,7 @@ export class RecordService<T = RecordModel> extends BaseService {
           password,
           ...(remember === undefined ? {} : { remember }),
           ...(mfaId ? { mfaId } : {}),
+          ...(deviceType ? { deviceType } : {}),
         },
         ...sendOptions,
       }
@@ -470,9 +471,9 @@ export class RecordService<T = RecordModel> extends BaseService {
   async authWithOtp(
     otpId: string,
     code: string,
-    options: SendOptions & { remember?: boolean; mfaId?: string } = {}
+    options: SendOptions & { remember?: boolean; mfaId?: string; deviceType?: string } = {}
   ): Promise<RecordAuthResponse<T>> {
-    const { remember, mfaId, ...sendOptions } = options;
+    const { remember, mfaId, deviceType, ...sendOptions } = options;
     const res = await this.client.send<RecordAuthResponse<T>>(
       `/api/${encodeURIComponent(this.tableName)}/auth-with-otp`,
       {
@@ -482,6 +483,7 @@ export class RecordService<T = RecordModel> extends BaseService {
           password: code,
           ...(remember === undefined ? {} : { remember }),
           ...(mfaId ? { mfaId } : {}),
+          ...(deviceType ? { deviceType } : {}),
         },
         ...sendOptions,
       }
