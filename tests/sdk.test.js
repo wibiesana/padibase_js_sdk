@@ -212,6 +212,49 @@ describe('PadiBase SDK Core Tests', () => {
     assert.equal(capturedUrl, 'http://127.0.0.1:8085/api/storage/avatars');
     assert.equal(uploadRes.url, 'http://127.0.0.1:8085/api/storage/avatars/123_pic.png');
     assert.equal(uploadRes.path, '/api/storage/avatars/123_pic.png');
+
+    // Nested subfolder URL, upload, delete, and list
+    const nestedUrl = padi.storage.getUrl('chapters', 'ch-01/page-1.jpg');
+    assert.equal(nestedUrl, 'http://127.0.0.1:8085/api/storage/chapters/ch-01/page-1.jpg');
+
+    const nestedShortUrl = padi.storage.getUrl('chapters/ch-01/page-1.jpg', { download: 1 });
+    assert.equal(nestedShortUrl, 'http://127.0.0.1:8085/api/storage/chapters/ch-01/page-1.jpg?download=1');
+
+    let capturedMethod = '';
+    const nestedClient = new PadiBase('http://127.0.0.1:8085', {
+      customFetch: async (reqUrl, init) => {
+        capturedUrl = reqUrl;
+        capturedMethod = init?.method || 'GET';
+        return new Response(
+          JSON.stringify({
+            uploaded: true,
+            bucket: 'chapters',
+            folder: 'ch-01',
+            filename: '123_page-1.jpg',
+            key: 'chapters/ch-01/123_page-1.jpg',
+            path: '/api/storage/chapters/ch-01/123_page-1.jpg',
+            url: '/api/storage/chapters/ch-01/123_page-1.jpg',
+            size: 1024,
+            mime: 'image/jpeg',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      },
+    });
+
+    await nestedClient.storage.upload('chapters', new Blob(['img'], { type: 'image/jpeg' }), {
+      folder: 'ch-01',
+    });
+    assert.equal(capturedMethod, 'POST');
+    assert.equal(capturedUrl, 'http://127.0.0.1:8085/api/storage/chapters?folder=ch-01');
+
+    await nestedClient.storage.delete('chapters', 'ch-01/page-1.jpg');
+    assert.equal(capturedMethod, 'DELETE');
+    assert.equal(capturedUrl, 'http://127.0.0.1:8085/api/storage/chapters/ch-01/page-1.jpg');
+
+    await nestedClient.storage.list('chapters', undefined, { folder: 'ch-01' });
+    assert.equal(capturedMethod, 'GET');
+    assert.equal(capturedUrl, 'http://127.0.0.1:8085/api/storage?bucket=chapters&folder=ch-01');
   });
 
   test('Realtime topic subscription and matching', () => {

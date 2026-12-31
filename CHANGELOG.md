@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Nested Storage Subfolder Support (`src/services/FileService.ts`, `tests/sdk.test.js`)**:
+  - Exported `StorageUploadOptions` and `StorageListOptions` with optional `folder?: string` for `padi.storage.upload(bucket, file, { folder })` and `padi.storage.list(bucket, search, { folder })`.
+  - Added optional `folder?: string` to `StorageUploadResult`.
+  - Updated `FileService.getUrl()` and `FileService.delete()` to encode nested path segments per `/` (`encodePathSegments`) instead of encoding `/` as `%2F`.
 - **Session Policy & Device Channel Support (`src/services/AuthService.ts`, `src/services/RecordService.ts`, `src/types.ts`)**:
   - Added optional `deviceType?: string` (e.g. `'web'`, `'mobile'`, `'desktop'`, `'tablet'`, or custom channel) to `padi.auth.login()`, `padi.auth.authWithOtp()`, `padi.table(name).authWithPassword()`, `padi.table(name).authWithOtp()`, `AuthWithOAuth2Params`, and `AuthWithTotpParams` for per-device session policies (`single_per_device`).
   - Added optional `sessionMode?: 'multi' | 'single' | 'single_per_device'` to `AuthMethodsResponse`.

@@ -3,6 +3,7 @@ import type { SendOptions } from '../types.js';
 export interface StorageUploadResult {
     uploaded: boolean;
     bucket: string;
+    folder?: string;
     filename: string;
     original_name?: string;
     key: string;
@@ -12,6 +13,14 @@ export interface StorageUploadResult {
     mime: string;
     [key: string]: any;
 }
+export interface StorageUploadOptions extends SendOptions {
+    /** Optional nested subfolder inside the bucket (e.g. 'chapter-01' or 'manga/ch-01'). */
+    folder?: string;
+}
+export interface StorageListOptions extends SendOptions {
+    /** Optional nested subfolder prefix to filter listed files (e.g. 'chapter-01'). */
+    folder?: string;
+}
 export declare class FileService extends BaseService {
     /**
      * Constructs the absolute URL to access a stored file in Storage.
@@ -19,27 +28,28 @@ export declare class FileService extends BaseService {
      * Supports:
      * - `getUrl('/api/storage/avatars/photo.png')`
      * - `getUrl('avatars', 'photo.png', { download: 1 })`
-     * - `getUrl('avatars/photo.png', { download: 1 })`
+     * - `getUrl('chapters', 'ch-01/page-1.jpg')`
+     * - `getUrl('chapters/ch-01/page-1.jpg', { download: 1 })`
      */
     getUrl(bucketOrPath: string, filenameOrQuery?: string | Record<string, any>, query?: Record<string, any>): string;
     /**
-     * Uploads a file to a Storage bucket and returns its URL & metadata so you can save the link in any table column.
+     * Uploads a file to a Storage bucket (optionally nested via `options.folder`) and returns its URL & metadata.
      *
      * @example
      * ```js
-     * const uploaded = await padi.storage.upload('avatars', fileInput.files[0]);
-     * await padi.table('users').update(userId, { avatar_url: uploaded.url });
+     * const uploaded = await padi.storage.upload('chapters', fileInput.files[0], { folder: 'chapter-01' });
+     * await padi.table('pages').create({ image_url: uploaded.url });
      * ```
      */
-    upload(bucket: string, file: any, options?: SendOptions): Promise<StorageUploadResult>;
+    upload(bucket: string, file: any, options?: StorageUploadOptions): Promise<StorageUploadResult>;
     /**
-     * Deletes a file from a Storage bucket.
+     * Deletes a file (including nested subfolder paths) from a Storage bucket.
      */
-    delete(bucket: string, filename: string, options?: SendOptions): Promise<any>;
+    delete(bucket: string, filePath: string, options?: SendOptions): Promise<any>;
     /**
-     * Lists files stored in Storage buckets.
+     * Lists files stored in Storage buckets (optionally filtered by subfolder via `options.folder`).
      */
-    list(bucket?: string, search?: string, options?: SendOptions): Promise<any>;
+    list(bucket?: string, search?: string, options?: StorageListOptions): Promise<any>;
 }
 export { FileService as StorageService };
 //# sourceMappingURL=FileService.d.ts.map

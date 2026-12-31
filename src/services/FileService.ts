@@ -4,6 +4,7 @@ import type { SendOptions } from '../types.js';
 export interface StorageUploadResult {
   uploaded: boolean;
   bucket: string;
+  folder?: string;
   filename: string;
   original_name?: string;
   key: string;
@@ -14,6 +15,26 @@ export interface StorageUploadResult {
   [key: string]: any;
 }
 
+export interface StorageUploadOptions extends SendOptions {
+  /** Optional nested subfolder inside the bucket (e.g. 'chapter-01' or 'manga/ch-01'). */
+  folder?: string;
+}
+
+export interface StorageListOptions extends SendOptions {
+  /** Optional nested subfolder prefix to filter listed files (e.g. 'chapter-01'). */
+  folder?: string;
+}
+
+function encodePathSegments(path: string): string {
+  return path
+    .trim()
+    .replace(/^\/+|\/+$/g, '')
+    .split('/')
+    .filter((seg) => seg.length > 0)
+    .map(encodeURIComponent)
+    .join('/');
+}
+
 export class FileService extends BaseService {
   /**
    * Constructs the absolute URL to access a stored file in Storage.
@@ -21,7 +42,8 @@ export class FileService extends BaseService {
    * Supports:
    * - `getUrl('/api/storage/avatars/photo.png')`
    * - `getUrl('avatars', 'photo.png', { download: 1 })`
-   * - `getUrl('avatars/photo.png', { download: 1 })`
+   * - `getUrl('chapters', 'ch-01/page-1.jpg')`
+   * - `getUrl('chapters/ch-01/page-1.jpg', { download: 1 })`
    */
   getUrl(
     bucketOrPath: string,
@@ -40,19 +62,19 @@ export class FileService extends BaseService {
       return this.client.buildUrl(first, q);
     }
 
-    // Storage bucket + filename form: getUrl('avatars', 'photo.png', query)
+    // Storage bucket + file path form: getUrl('chapters', 'ch-01/page-1.jpg', query)
     if (typeof filenameOrQuery === 'string') {
-      const path = `/api/storage/${encodeURIComponent(first)}/${encodeURIComponent(filenameOrQuery)}`;
+      const path = `/api/storage/${encodeURIComponent(first)}/${encodePathSegments(filenameOrQuery)}`;
       return this.client.buildUrl(path, query);
     }
 
     const q = typeof filenameOrQuery === 'object' ? filenameOrQuery : query;
 
-    // Shorthand 'bucket/filename'
+    // Shorthand 'bucket/path/to/filename'
     if (first.includes('/')) {
       const [bucket, ...rest] = first.split('/');
-      const fname = rest.join('/');
-      const path = `/api/storage/${encodeURIComponent(bucket)}/${encodeURIComponent(fname)}`;
+      const fname = encodePathSegments(rest.join('/'));
+      const path = `/api/storage/${encodeURIComponent(bucket)}/${fname}`;
       return this.client.buildUrl(path, q);
     }
 
@@ -60,19 +82,20 @@ export class FileService extends BaseService {
   }
 
   /**
-   * Uploads a file to a Storage bucket and returns its URL & metadata so you can save the link in any table column.
+   * Uploads a file to a Storage bucket (optionally nested via `options.folder`) and returns its URL & metadata.
    *
    * @example
    * ```js
-   * const uploaded = await padi.storage.upload('avatars', fileInput.files[0]);
-   * await padi.table('users').update(userId, { avatar_url: uploaded.url });
+   * const uploaded = await padi.storage.upload('chapters', fileInput.files[0], { folder: 'chapter-01' });
+   * await padi.table('pages').create({ image_url: uploaded.url });
    * ```
    */
   async upload(
     bucket: string,
     file: any,
-    options: SendOptions = {}
+    options: StorageUploadOptions = {}
   ): Promise<StorageUploadResult> {
+    const { folder, ...sendOptions } = options;
     let body: any;
 
     if (typeof FormData !== 'undefined' && file instanceof FormData) {
@@ -84,12 +107,18 @@ export class FileService extends BaseService {
       body = file;
     }
 
+    const query: Record<string, any> = { ...(sendOptions.query || {}) };
+    if (folder && folder.trim()) {
+      query.folder = folder.trim();
+    }
+
     const res = await this.client.send<StorageUploadResult>(
       `/api/storage/${encodeURIComponent(bucket || 'uploads')}`,
       {
         method: 'POST',
         body,
-        ...options,
+        ...sendOptions,
+        ...(Object.keys(query).length > 0 ? { query } : {}),
       }
     );
 
@@ -102,11 +131,11 @@ export class FileService extends BaseService {
   }
 
   /**
-   * Deletes a file from a Storage bucket.
+   * Deletes a file (including nested subfolder paths) from a Storage bucket.
    */
-  async delete(bucket: string, filename: string, options: SendOptions = {}): Promise<any> {
+  async delete(bucket: string, filePath: string, options: SendOptions = {}): Promise<any> {
     return this.client.send(
-      `/api/storage/${encodeURIComponent(bucket)}/${encodeURIComponent(filename)}`,
+      `/api/storage/${encodeURIComponent(bucket)}/${encodePathSegments(filePath)}`,
       {
         method: 'DELETE',
         ...options,
@@ -115,15 +144,17 @@ export class FileService extends BaseService {
   }
 
   /**
-   * Lists files stored in Storage buckets.
+   * Lists files stored in Storage buckets (optionally filtered by subfolder via `options.folder`).
    */
-  async list(bucket?: string, search?: string, options: SendOptions = {}): Promise<any> {
-    const query: Record<string, any> = { ...(options.query || {}) };
+  async list(bucket?: string, search?: string, options: StorageListOptions = {}): Promise<any> {
+    const { folder, ...sendOptions } = options;
+    const query: Record<string, any> = { ...(sendOptions.query || {}) };
     if (bucket) query.bucket = bucket;
+    if (folder && folder.trim()) query.folder = folder.trim();
     if (search) query.search = search;
     return this.client.send('/api/storage', {
       method: 'GET',
-      ...options,
+      ...sendOptions,
       query,
     });
   }
